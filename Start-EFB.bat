@@ -1,3 +1,3 @@
 @echo off
 cd /d "%~dp0"
-start "" "%~dp0Virtual-EFB.exe"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\server.ps1"

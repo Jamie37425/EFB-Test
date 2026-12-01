@@ -8,9 +8,8 @@
 (() => {
   'use strict';
 
-  const VERSION = '2.4.0';
+  const VERSION = '2.4.1';
   const NATIVE = !!window.EFBNative;   // true when running inside the EFB Android app
-  const LS_OTA_URL = 'efb.otaUrl.v1';
   const DEFAULT_OTA_URL = 'https://github.com/Jamie37425/EFB-Test/releases/latest/download';
   const DEFAULT_STAMP = 1794585000000;
   const LS_APPS = 'efb.apps.v1';
@@ -865,32 +864,15 @@
     try { return JSON.parse(window.EFBNative.otaInfo()); } catch { return null; }
   }
 
-  function normalizeOtaUrl(raw) {
-    const u = (raw || '').trim().replace(/\/$/, '');
-    if (!u) return '';
-    if (/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(u)) {
-      return `https://github.com/${u}/releases/latest/download`;
-    }
-    return u;
-  }
-
   function getOtaUrl() {
-    const saved = normalizeOtaUrl(localStorage.getItem(LS_OTA_URL));
-    if (saved) return saved;
+    try { localStorage.removeItem('efb.otaUrl.v1'); } catch {}
     return DEFAULT_OTA_URL;
   }
 
   function refreshOtaUI() {
-    const urlInput = $('sOtaUrl');
     const verLine = $('otaVersionLine');
-    const row = $('otaActionsRow');
     const btnRollback = $('btnOtaRollback');
-    const btnInstall = $('btnInstallOta');
     if (!verLine) return;
-
-    if (urlInput && !urlInput.value) {
-      urlInput.value = getOtaUrl();
-    }
 
     const info = getNativeOtaInfo();
     if (NATIVE) {
@@ -906,40 +888,16 @@
       verLine.textContent = `Installed: v${VERSION} · PC Companion Server`;
       if (btnRollback) btnRollback.hidden = true;
     }
-
-    if (row) {
-      row.hidden = (btnInstall ? btnInstall.hidden : true) && (btnRollback ? btnRollback.hidden : true);
-    }
   }
 
   async function checkForOtaUpdate(silent = false) {
-    const urlInput = $('sOtaUrl');
     const statusEl = $('otaStatus');
     const btnCheck = $('btnCheckOta');
     const btnInstall = $('btnInstallOta');
-    const row = $('otaActionsRow');
+    const baseUrl = getOtaUrl();
 
-    let baseUrl = normalizeOtaUrl(urlInput && sdlg.open ? urlInput.value : getOtaUrl());
-    if (urlInput && sdlg.open) {
-      if (baseUrl) {
-        urlInput.value = baseUrl;
-        localStorage.setItem(LS_OTA_URL, baseUrl);
-      } else {
-        localStorage.removeItem(LS_OTA_URL);
-        baseUrl = DEFAULT_OTA_URL;
-        urlInput.value = baseUrl;
-      }
-    }
-    if (!baseUrl) {
-      if (!silent && statusEl) {
-        statusEl.style.color = 'var(--amber)';
-        statusEl.textContent = 'Enter an Update Source URL (e.g. http://localhost:8099 or your GitHub Releases URL).';
-      }
-      return;
-    }
-
-    if (btnCheck && !silent) { btnCheck.disabled = true; btnCheck.textContent = '...'; }
-    if (statusEl && !silent) { statusEl.style.color = 'var(--dim)'; statusEl.textContent = `Checking ${baseUrl}...`; }
+    if (btnCheck && !silent) { btnCheck.disabled = true; btnCheck.textContent = 'CHECKING...'; }
+    if (statusEl && !silent) { statusEl.style.color = 'var(--dim)'; statusEl.textContent = 'Checking GitHub for updates...'; }
     pendingOta = null;
     if (btnInstall) btnInstall.hidden = true;
 
@@ -993,12 +951,11 @@
           btnInstall.textContent = `INSTALL v${data.remoteVersion}`;
           btnInstall.hidden = false;
         }
-        if (row) row.hidden = false;
         toast(`Update v${data.remoteVersion} available (open Settings to install)`, 3500);
       } else {
         if (!silent && statusEl) {
           statusEl.style.color = 'var(--green)';
-          statusEl.textContent = `Up to date (v${VERSION}; server has v${data.remoteVersion}).`;
+          statusEl.textContent = `Up to date (v${VERSION}).`;
         }
       }
     } catch (err) {
@@ -1007,7 +964,7 @@
         statusEl.textContent = `Update check failed: ${err.message || err}`;
       }
     } finally {
-      if (btnCheck) { btnCheck.disabled = false; btnCheck.textContent = 'CHECK'; }
+      if (btnCheck) { btnCheck.disabled = false; btnCheck.textContent = 'CHECK FOR UPDATES'; }
       refreshOtaUI();
     }
   }

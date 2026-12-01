@@ -168,19 +168,14 @@
       </label>
 
 
-      <h3>APP UPDATES (OTA)</h3>
-      <label>UPDATE SOURCE URL (GitHub Releases or owner/repo)
-        <div class="sb-id-row">
-          <input type="text" id="sOtaUrl" maxlength="200" placeholder="https://github.com/Jamie37425/EFB-Test/releases/latest/download" />
-          <button type="button" class="btn" id="btnCheckOta">CHECK</button>
-        </div>
-        <span class="help" id="otaVersionLine"></span>
-        <span class="help" id="otaStatus"></span>
-      </label>
-      <div class="btn-row" id="otaActionsRow" hidden>
+      <h3>APP UPDATES</h3>
+      <div class="btn-row">
+        <button type="button" class="btn" id="btnCheckOta">CHECK FOR UPDATES</button>
         <button type="button" class="btn btn-amber" id="btnInstallOta" hidden>INSTALL UPDATE</button>
         <button type="button" class="btn btn-ghost" id="btnOtaRollback" hidden>REVERT TO BUILT-IN</button>
       </div>
+      <p class="help" id="otaVersionLine"></p>
+      <p class="help" id="otaStatus"></p>
 
       <h3>BACKUP</h3>
       <div class="btn-row">
