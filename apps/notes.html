@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+<title>Flight Notes</title>
+<link href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&family=B612+Mono:wght@400;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #050b14; --bg2: #0a1626; --panel: #0e1e33; --panel2: #132a46;
+    --line: #1f3d63; --text: #e6f1ff; --dim: #7f97b5;
+    --cyan: #19d3ff; --amber: #ffb300; --green: #2dff6e; --red: #ff3b3b;
+    --font: "B612", system-ui, sans-serif; --mono: "B612 Mono", monospace;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font-family: var(--font); overflow: hidden; user-select: none;
+  }
+  [hidden] { display: none !important; }
+  button, select { font-family: inherit; cursor: pointer; }
+
+  .layout { display: flex; flex-direction: column; height: 100%; }
+
+  /* ======== TOP TOOLBAR ======== */
+  .top-bar {
+    display: flex; align-items: center; gap: 6px;
+    min-height: 44px; padding: 4px 8px;
+    background: var(--bg2); border-bottom: 1px solid var(--line);
+    overflow-x: auto; scrollbar-width: none; flex: 0 0 auto;
+  }
+  .top-bar::-webkit-scrollbar { display: none; }
+
+  .bar-sep { width: 1px; height: 22px; background: var(--line); flex: 0 0 auto; }
+
+  .tb-btn {
+    min-width: 30px; height: 30px; padding: 0 9px; border-radius: 6px;
+    background: var(--panel); color: var(--dim); border: 1px solid var(--line);
+    font-size: 11px; letter-spacing: 1px; font-weight: 700;
+    display: inline-flex; align-items: center; justify-content: center;
+    gap: 4px; flex: 0 0 auto; white-space: nowrap;
+  }
+  .tb-btn:hover { color: var(--text); border-color: var(--cyan); }
+  .tb-btn.on { background: var(--panel2); color: var(--cyan); border-color: var(--cyan); box-shadow: inset 0 -2px 0 var(--cyan); }
+  .tb-btn.amber.on { color: var(--amber); border-color: var(--amber); box-shadow: inset 0 -2px 0 var(--amber); }
+  .tb-btn.red { color: var(--red); border-color: rgba(255,59,59,0.45); }
+  .tb-btn.red:hover { border-color: var(--red); background: rgba(255,59,59,0.12); }
+  .tb-btn:disabled { opacity: 0.35; pointer-events: none; }
+
+  .color-group { display: flex; align-items: center; gap: 5px; flex: 0 0 auto; }
+  .swatch {
+    width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line);
+    padding: 0; background: var(--sw); flex: 0 0 auto; transition: transform 0.1s;
+  }
+  .swatch.on { border-color: #fff; box-shadow: 0 0 0 2px var(--cyan); transform: scale(1.1); }
+
+  .size-dot {
+    display: inline-block; border-radius: 50%; background: currentColor;
+  }
+
+  .tpl-select {
+    height: 30px; padding: 0 8px; border-radius: 6px;
+    background: var(--panel); color: var(--cyan); border: 1px solid var(--line);
+    font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: 0.8px;
+    flex: 0 0 auto;
+  }
+
+  /* ======== BODY: SIDEBAR + CANVAS STAGE ======== */
+  .body { display: flex; flex: 1; min-height: 0; }
+
+  aside {
+    width: 220px; flex: 0 0 auto; background: var(--bg2); border-right: 1px solid var(--line);
+    display: flex; flex-direction: column; min-height: 0;
+  }
+  aside.collapsed { display: none; }
+  .side-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px; border-bottom: 1px solid var(--line);
+  }
+  .side-head span { font-size: 11px; letter-spacing: 2px; color: var(--dim); font-weight: 700; }
+  .btn-new-page {
+    height: 26px; padding: 0 10px; border-radius: 5px;
+    background: var(--panel); color: var(--amber); border: 1px solid var(--amber);
+    font-size: 11px; font-weight: 700; letter-spacing: 1px;
+  }
+
+  .page-list {
+    flex: 1; overflow-y: auto; padding: 6px; display: flex; flex-direction: column; gap: 5px;
+  }
+  .page-item {
+    display: flex; align-items: center; gap: 5px; padding: 7px 8px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 7px;
+    cursor: pointer;
+  }
+  .page-item.active {
+    border-color: var(--green); box-shadow: inset 3px 0 0 var(--green); background: var(--panel2);
+  }
+  .page-item .info { flex: 1; min-width: 0; }
+  .page-item .t {
+    font-size: 12px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .page-item .m {
+    font-family: var(--mono); font-size: 9px; color: var(--cyan); margin-top: 2px; letter-spacing: 0.8px;
+  }
+  .page-item .act-btn {
+    background: transparent; border: 1px solid transparent; color: var(--dim);
+    border-radius: 5px; width: 22px; height: 22px; font-size: 11px; padding: 0; flex: 0 0 auto;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .page-item .act-btn:hover { color: var(--cyan); border-color: var(--line); }
+  .page-item .act-btn.del:hover { color: var(--red); border-color: var(--red); }
+
+  /* ======== CANVAS STAGE ======== */
+  .stage {
+    flex: 1; min-width: 0; min-height: 0; background: #040911;
+    display: flex; align-items: center; justify-content: center;
+    padding: 10px; position: relative; overflow: hidden;
+  }
+  .pad-wrap {
+    position: relative;
+    box-shadow: 0 10px 32px rgba(0, 0, 0, 0.7);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    overflow: hidden;
+    background: #070e19;
+  }
+  .pad-wrap.light { background: #f4f6f9; border-color: #94a3b8; }
+  .pad-wrap canvas {
+    position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+  }
+  #liveCanvas {
+    touch-action: none;
+    cursor: crosshair;
+  }
+
+  .save-pill {
+    position: absolute; right: 16px; bottom: 14px;
+    font-family: var(--mono); font-size: 10px; letter-spacing: 1px;
+    padding: 4px 8px; border-radius: 4px;
+    background: rgba(14, 30, 51, 0.88); color: var(--green);
+    border: 1px solid rgba(45, 255, 110, 0.35);
+    pointer-events: none; opacity: 0; transition: opacity 0.2s;
+  }
+  .save-pill.show { opacity: 1; }
+
+  @media (max-width: 720px) {
+    aside { width: 185px; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+  <header class="top-bar">
+    <button class="tb-btn" id="btnToggleSide" title="Show/hide note pages">☰ PAGES</button>
+    <span class="bar-sep"></span>
+
+    <button class="tb-btn on" id="toolPen" data-tool="pen" title="Pen">✎ PEN</button>
+    <button class="tb-btn amber" id="toolHi" data-tool="hi" title="Highlighter">🖍 HI</button>
+    <button class="tb-btn" id="toolErase" data-tool="erase" title="Eraser">⌫ ERASE</button>
+    <span class="bar-sep"></span>
+
+    <div class="color-group" id="colorGroup" role="group" aria-label="Ink colour">
+      <button class="swatch on" data-c="#e6f1ff" style="--sw:#e6f1ff" title="White"></button>
+      <button class="swatch" data-c="#19d3ff" style="--sw:#19d3ff" title="Cyan"></button>
+      <button class="swatch" data-c="#ffb300" style="--sw:#ffb300" title="Amber"></button>
+      <button class="swatch" data-c="#2dff6e" style="--sw:#2dff6e" title="Green"></button>
+      <button class="swatch" data-c="#ff3b3b" style="--sw:#ff3b3b" title="Red"></button>
+      <button class="swatch" data-c="#0b0f17" style="--sw:#0b0f17" title="Black"></button>
+    </div>
+    <span class="bar-sep"></span>
+
+    <button class="tb-btn" data-size="2" title="Fine"><span class="size-dot" style="width:4px;height:4px"></span></button>
+    <button class="tb-btn on" data-size="4" title="Medium"><span class="size-dot" style="width:7px;height:7px"></span></button>
+    <button class="tb-btn" data-size="8" title="Thick"><span class="size-dot" style="width:11px;height:11px"></span></button>
+    <span class="bar-sep"></span>
+
+    <button class="tb-btn" id="btnUndo" title="Undo last stroke">↶</button>
+    <button class="tb-btn" id="btnRedo" title="Redo">↷</button>
+    <span class="bar-sep"></span>
+
+    <select class="tpl-select" id="selTemplate" title="Page background template">
+      <option value="craft">CRAFT / ATIS</option>
+      <option value="lined">LINED</option>
+      <option value="grid">GRID</option>
+      <option value="blank">BLANK</option>
+    </select>
+
+    <button class="tb-btn" id="btnPaper" title="Switch dark slate / light paper">☾</button>
+    <button class="tb-btn" id="btnStylus" title="Stylus-only palm rejection (ignores finger touches)">✒ STYLUS</button>
+    <button class="tb-btn red" id="btnClear" title="Clear current page">CLEAR</button>
+  </header>
+
+  <div class="body">
+    <aside id="sidebar">
+      <div class="side-head">
+        <span>NOTE PAGES</span>
+        <button class="btn-new-page" id="btnNewPage">+ PAGE</button>
+      </div>
+      <div class="page-list" id="pageList"></div>
+    </aside>
+
+    <main class="stage" id="stage">
+      <div class="pad-wrap" id="padWrap">
+        <canvas id="bgCanvas"></canvas>
+        <canvas id="inkCanvas"></canvas>
+        <canvas id="liveCanvas"></canvas>
+      </div>
+      <div class="save-pill" id="savePill">SAVED</div>
+    </main>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const LOGICAL_W = 1400;
+  const LOGICAL_H = 1000;
+  const LS_PAGES = 'efb.notes.meta.v1';
+  const LS_UI = 'efb.notes.ui.v1';
+
+  const $ = (id) => document.getElementById(id);
+  function loadJSON(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw === null) return fallback;
+      const v = JSON.parse(raw);
+      return v ?? fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
+  /* -------- IndexedDB for page strokes -------- */
+  const idb = (() => {
+    let dbp;
+    const open = () => dbp || (dbp = new Promise((res, rej) => {
+      const r = indexedDB.open('efb_notes_v1', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('pages');
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    }));
+    const tx = async (mode, fn) => {
+      const db = await open();
+      return new Promise((res, rej) => {
+        const t = db.transaction('pages', mode);
+        const req = fn(t.objectStore('pages'));
+        t.oncomplete = () => res(req ? req.result : undefined);
+        t.onerror = t.onabort = () => rej(t.error);
+      });
+    };
+    return {
+      get: (k) => tx('readonly', (s) => s.get(k)),
+      set: (k, v) => tx('readwrite', (s) => s.put(v, k)),
+      del: (k) => tx('readwrite', (s) => s.delete(k)),
+    };
+  })();
+
+  /* -------- App State -------- */
+  let pages = loadJSON(LS_PAGES, null);
+  if (!Array.isArray(pages) || !pages.length) {
+    pages = [{ id: 'p_' + Date.now().toString(36), title: 'Flight Notes', template: 'craft', count: 0 }];
+    localStorage.setItem(LS_PAGES, JSON.stringify(pages));
+  }
+
+  const ui = Object.assign({
+    activePageId: pages[0].id,
+    tool: 'pen',
+    color: '#e6f1ff',
+    size: 4,
+    light: false,
+    stylusOnly: false,
+    sidebarCollapsed: false,
+  }, loadJSON(LS_UI, {}));
+  if (!pages.some((p) => p.id === ui.activePageId)) ui.activePageId = pages[0].id;
+
+  let strokes = [];
+  let redoStack = [];
+  let drawing = false;
+  let activePointerId = null;
+  let currentStroke = null;
+  let saveTimer = null;
+  let pillTimer = null;
+
+  const stage = $('stage');
+  const padWrap = $('padWrap');
+  const bgCanvas = $('bgCanvas');
+  const inkCanvas = $('inkCanvas');
+  const liveCanvas = $('liveCanvas');
+  const bgCtx = bgCanvas.getContext('2d');
+  const inkCtx = inkCanvas.getContext('2d');
+  const liveCtx = liveCanvas.getContext('2d');
+
+  function savePagesMeta() {
+    localStorage.setItem(LS_PAGES, JSON.stringify(pages));
+  }
+  function saveUi() {
+    localStorage.setItem(LS_UI, JSON.stringify(ui));
+  }
+  function activePage() {
+    return pages.find((p) => p.id === ui.activePageId) || pages[0];
+  }
+  function showSavedPill() {
+    const p = $('savePill');
+    p.classList.add('show');
+    clearTimeout(pillTimer);
+    pillTimer = setTimeout(() => p.classList.remove('show'), 1100);
+  }
+
+  async function persistCurrentPage(immediate = false) {
+    const pg = activePage();
+    if (!pg) return;
+    pg.count = strokes.length;
+    savePagesMeta();
+    renderPageList();
+
+    const write = async () => {
+      await idb.set(pg.id, { strokes, template: pg.template }).catch(() => {});
+      showSavedPill();
+    };
+    clearTimeout(saveTimer);
+    if (immediate) {
+      await write();
+    } else {
+      saveTimer = setTimeout(write, 160);
+    }
+  }
+
+  /* -------- Canvas Sizing & DPI Scaling -------- */
+  let scaleX = 1;
+  let scaleY = 1;
+  let dpr = 1;
+
+  function resizeCanvases() {
+    const availW = Math.max(240, stage.clientWidth - 20);
+    const availH = Math.max(200, stage.clientHeight - 20);
+    const aspect = LOGICAL_W / LOGICAL_H;
+    let cssW = availW;
+    let cssH = Math.floor(cssW / aspect);
+    if (cssH > availH) {
+      cssH = availH;
+      cssW = Math.floor(cssH * aspect);
+    }
+    padWrap.style.width = cssW + 'px';
+    padWrap.style.height = cssH + 'px';
+
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const pxW = Math.max(1, Math.floor(cssW * dpr));
+    const pxH = Math.max(1, Math.floor(cssH * dpr));
+    for (const c of [bgCanvas, inkCanvas, liveCanvas]) {
+      c.width = pxW;
+      c.height = pxH;
+    }
+    scaleX = pxW / LOGICAL_W;
+    scaleY = pxH / LOGICAL_H;
+
+    drawBackground();
+    redrawAllInk();
+  }
+
+  /* -------- Background Templates -------- */
+  function drawBackground() {
+    const pg = activePage();
+    const tpl = (pg && pg.template) || 'craft';
+    const light = !!ui.light;
+
+    padWrap.classList.toggle('light', light);
+    bgCtx.save();
+    bgCtx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
+
+    bgCtx.fillStyle = light ? '#f4f6f9' : '#070e19';
+    bgCtx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+    const lineCol = light ? 'rgba(30, 58, 138, 0.14)' : 'rgba(31, 61, 99, 0.55)';
+    const accentCol = light ? 'rgba(15, 23, 42, 0.45)' : 'rgba(25, 211, 255, 0.45)';
+    const labelCol = light ? '#334155' : '#6485ad';
+
+    if (tpl === 'lined') {
+      bgCtx.strokeStyle = lineCol;
+      bgCtx.lineWidth = 1.5;
+      for (let y = 70; y < LOGICAL_H - 30; y += 46) {
+        bgCtx.beginPath();
+        bgCtx.moveTo(40, y);
+        bgCtx.lineTo(LOGICAL_W - 40, y);
+        bgCtx.stroke();
+      }
+      bgCtx.strokeStyle = light ? 'rgba(220, 38, 38, 0.25)' : 'rgba(255, 59, 59, 0.28)';
+      bgCtx.beginPath();
+      bgCtx.moveTo(115, 30);
+      bgCtx.lineTo(115, LOGICAL_H - 30);
+      bgCtx.stroke();
+    } else if (tpl === 'grid') {
+      bgCtx.strokeStyle = lineCol;
+      bgCtx.lineWidth = 1;
+      for (let x = 35; x < LOGICAL_W - 20; x += 35) {
+        bgCtx.beginPath();
+        bgCtx.moveTo(x, 25);
+        bgCtx.lineTo(x, LOGICAL_H - 25);
+        bgCtx.stroke();
+      }
+      for (let y = 25; y < LOGICAL_H - 20; y += 35) {
+        bgCtx.beginPath();
+        bgCtx.moveTo(25, y);
+        bgCtx.lineTo(LOGICAL_W - 25, y);
+        bgCtx.stroke();
+      }
+    } else if (tpl === 'craft') {
+      const box = (x, y, w, h, label) => {
+        bgCtx.strokeStyle = accentCol;
+        bgCtx.lineWidth = 2;
+        bgCtx.strokeRect(x, y, w, h);
+        bgCtx.fillStyle = labelCol;
+        bgCtx.font = 'bold 16px "B612 Mono", monospace';
+        bgCtx.fillText(label, x + 14, y + 26);
+      };
+      // Top ATIS / Header Strip
+      box(32, 28, 650, 145, 'ATIS · RWY / WIND / QNH');
+      box(704, 28, 664, 145, 'CALLSIGN · DEP / ARR · GATE');
+      // C.R.A.F.T Clearance Row
+      box(32, 194, 252, 220, 'C · CLEARED TO');
+      box(304, 194, 420, 220, 'R · ROUTE / SID');
+      box(744, 194, 200, 220, 'A · ALTITUDE');
+      box(964, 194, 200, 220, 'F · FREQ');
+      box(1184, 194, 184, 220, 'T · SQUAWK');
+      // Bottom Taxi & Flight Notes area with faint ruled lines
+      box(32, 436, 1336, 534, 'TAXI CLEARANCE · REMARKS · FLIGHT NOTES');
+      bgCtx.strokeStyle = lineCol;
+      bgCtx.lineWidth = 1.2;
+      for (let y = 496; y < 955; y += 46) {
+        bgCtx.beginPath();
+        bgCtx.moveTo(46, y);
+        bgCtx.lineTo(1354, y);
+        bgCtx.stroke();
+      }
+    }
+
+    bgCtx.restore();
+  }
+
+  /* -------- Stroke Rendering -------- */
+  function renderStroke(ctx, s) {
+    if (!s || !s.pts || !s.pts.length) return;
+    ctx.save();
+    ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    const width = s.tool === 'hi' ? s.size * 3.8 : s.tool === 'erase' ? s.size * 4.2 : s.size;
+    if (s.tool === 'erase') {
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = '#000';
+      ctx.fillStyle = '#000';
+    } else if (s.tool === 'hi') {
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 0.30;
+      ctx.strokeStyle = s.color;
+      ctx.fillStyle = s.color;
+    } else {
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = s.color;
+      ctx.fillStyle = s.color;
+    }
+
+    ctx.lineWidth = width;
+    const pts = s.pts;
+    if (pts.length === 1) {
+      ctx.beginPath();
+      ctx.arc(pts[0][0], pts[0][1], width / 2, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length - 1; i++) {
+        const mx = (pts[i][0] + pts[i + 1][0]) / 2;
+        const my = (pts[i][1] + pts[i + 1][1]) / 2;
+        ctx.quadraticCurveTo(pts[i][0], pts[i][1], mx, my);
+      }
+      const last = pts[pts.length - 1];
+      ctx.lineTo(last[0], last[1]);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function redrawAllInk() {
+    inkCtx.setTransform(1, 0, 0, 1, 0, 0);
+    inkCtx.clearRect(0, 0, inkCanvas.width, inkCanvas.height);
+    let startIdx = 0;
+    for (let i = strokes.length - 1; i >= 0; i--) {
+      if (strokes[i] && strokes[i].type === 'clear-snapshot') {
+        startIdx = i + 1;
+        break;
+      }
+    }
+    for (let i = startIdx; i < strokes.length; i++) {
+      renderStroke(inkCtx, strokes[i]);
+    }
+    liveCtx.setTransform(1, 0, 0, 1, 0, 0);
+    liveCtx.clearRect(0, 0, liveCanvas.width, liveCanvas.height);
+  }
+
+  /* -------- Pointer Events -------- */
+  function toLogical(e) {
+    const r = liveCanvas.getBoundingClientRect();
+    const x = ((e.clientX - r.left) / Math.max(1, r.width)) * LOGICAL_W;
+    const y = ((e.clientY - r.top) / Math.max(1, r.height)) * LOGICAL_H;
+    return [Math.round(x * 10) / 10, Math.round(y * 10) / 10];
+  }
+
+  function drawLivePreview() {
+    liveCtx.setTransform(1, 0, 0, 1, 0, 0);
+    liveCtx.clearRect(0, 0, liveCanvas.width, liveCanvas.height);
+    if (currentStroke && currentStroke.tool !== 'erase') {
+      renderStroke(liveCtx, currentStroke);
+    }
+  }
+
+  liveCanvas.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    if (ui.stylusOnly && e.pointerType === 'touch') return;
+    e.preventDefault();
+    drawing = true;
+    activePointerId = e.pointerId;
+    try { liveCanvas.setPointerCapture(e.pointerId); } catch {}
+    currentStroke = {
+      tool: ui.tool,
+      color: ui.color,
+      size: ui.size,
+      pts: [toLogical(e)],
+    };
+    if (currentStroke.tool === 'erase') {
+      renderStroke(inkCtx, currentStroke);
+    } else {
+      drawLivePreview();
+    }
+  });
+
+  liveCanvas.addEventListener('pointermove', (e) => {
+    if (!drawing || e.pointerId !== activePointerId || !currentStroke) return;
+    e.preventDefault();
+    const pt = toLogical(e);
+    const pts = currentStroke.pts;
+    const prev = pts[pts.length - 1];
+    if (Math.hypot(pt[0] - prev[0], pt[1] - prev[1]) < 1.2) return;
+    pts.push(pt);
+    if (currentStroke.tool === 'erase') {
+      // Replay onto ink canvas directly when erasing so destination-out previews live accurately
+      redrawAllInk();
+      renderStroke(inkCtx, currentStroke);
+    } else {
+      drawLivePreview();
+    }
+  });
+
+  function finishStroke(e) {
+    if (!drawing || (e && e.pointerId !== activePointerId)) return;
+    drawing = false;
+    activePointerId = null;
+    if (currentStroke) {
+      strokes.push(currentStroke);
+      redoStack = [];
+      currentStroke = null;
+      redrawAllInk();
+      updateHistoryButtons();
+      persistCurrentPage(true);
+    }
+  }
+  liveCanvas.addEventListener('pointerup', finishStroke);
+  liveCanvas.addEventListener('pointercancel', finishStroke);
+
+  /* -------- Toolbar Controls -------- */
+  function updateToolbarUI() {
+    document.querySelectorAll('[data-tool]').forEach((b) => b.classList.toggle('on', b.dataset.tool === ui.tool));
+    document.querySelectorAll('#colorGroup .swatch').forEach((b) => b.classList.toggle('on', b.dataset.c === ui.color));
+    document.querySelectorAll('[data-size]').forEach((b) => b.classList.toggle('on', +b.dataset.size === ui.size));
+    const pg = activePage();
+    $('selTemplate').value = (pg && pg.template) || 'craft';
+    $('btnPaper').textContent = ui.light ? '☀' : '☾';
+    $('btnPaper').classList.toggle('on', !!ui.light);
+    $('btnStylus').classList.toggle('on', !!ui.stylusOnly);
+    $('sidebar').classList.toggle('collapsed', !!ui.sidebarCollapsed);
+    updateHistoryButtons();
+  }
+
+  function updateHistoryButtons() {
+    $('btnUndo').disabled = strokes.length === 0;
+    $('btnRedo').disabled = redoStack.length === 0;
+  }
+
+  document.querySelectorAll('[data-tool]').forEach((b) => {
+    b.addEventListener('click', () => {
+      ui.tool = b.dataset.tool;
+      saveUi();
+      updateToolbarUI();
+    });
+  });
+
+  document.querySelectorAll('#colorGroup .swatch').forEach((b) => {
+    b.addEventListener('click', () => {
+      ui.color = b.dataset.c;
+      if (ui.tool === 'erase') ui.tool = 'pen';
+      saveUi();
+      updateToolbarUI();
+    });
+  });
+
+  document.querySelectorAll('[data-size]').forEach((b) => {
+    b.addEventListener('click', () => {
+      ui.size = +b.dataset.size;
+      saveUi();
+      updateToolbarUI();
+    });
+  });
+
+  $('btnUndo').addEventListener('click', () => {
+    if (!strokes.length) return;
+    const item = strokes.pop();
+    if (item && item.type === 'clear-snapshot') {
+      redoStack.push({ type: 'redo-clear', prev: strokes.slice() });
+      strokes = item.prev.slice();
+    } else {
+      redoStack.push(item);
+    }
+    redrawAllInk();
+    updateHistoryButtons();
+    persistCurrentPage(false);
+  });
+
+  $('btnRedo').addEventListener('click', () => {
+    if (!redoStack.length) return;
+    const item = redoStack.pop();
+    if (item && item.type === 'redo-clear') {
+      strokes = [{ type: 'clear-snapshot', prev: strokes.slice() }];
+    } else {
+      strokes.push(item);
+    }
+    redrawAllInk();
+    updateHistoryButtons();
+    persistCurrentPage(false);
+  });
+
+  $('btnClear').addEventListener('click', () => {
+    if (!strokes.length) return;
+    if (!confirm(`Clear all notes on "${activePage().title}"?`)) return;
+    strokes = [{ type: 'clear-snapshot', prev: strokes.slice() }];
+    redoStack = [];
+    redrawAllInk();
+    updateHistoryButtons();
+    persistCurrentPage(true);
+  });
+
+  $('selTemplate').addEventListener('change', () => {
+    const pg = activePage();
+    if (!pg) return;
+    pg.template = $('selTemplate').value;
+    drawBackground();
+    persistCurrentPage(false);
+  });
+
+  $('btnPaper').addEventListener('click', () => {
+    ui.light = !ui.light;
+    if (ui.light && ui.color === '#e6f1ff') ui.color = '#0b0f17';
+    else if (!ui.light && ui.color === '#0b0f17') ui.color = '#e6f1ff';
+    saveUi();
+    updateToolbarUI();
+    drawBackground();
+  });
+
+  $('btnStylus').addEventListener('click', () => {
+    ui.stylusOnly = !ui.stylusOnly;
+    saveUi();
+    updateToolbarUI();
+  });
+
+  $('btnToggleSide').addEventListener('click', () => {
+    ui.sidebarCollapsed = !ui.sidebarCollapsed;
+    saveUi();
+    updateToolbarUI();
+    setTimeout(resizeCanvases, 30);
+  });
+
+  /* -------- Multi-Page Management -------- */
+  async function loadPage(id) {
+    const pg = pages.find((p) => p.id === id) || pages[0];
+    if (!pg) return;
+    ui.activePageId = pg.id;
+    saveUi();
+    const saved = await idb.get(pg.id).catch(() => null);
+    strokes = (saved && Array.isArray(saved.strokes)) ? saved.strokes : [];
+    if (saved && saved.template) pg.template = saved.template;
+    redoStack = [];
+    updateToolbarUI();
+    renderPageList();
+    drawBackground();
+    redrawAllInk();
+  }
+
+  function renderPageList() {
+    const list = $('pageList');
+    list.textContent = '';
+    for (const pg of pages) {
+      const row = document.createElement('div');
+      row.className = 'page-item' + (pg.id === ui.activePageId ? ' active' : '');
+      row.innerHTML = `
+        <div class="info">
+          <div class="t"></div>
+          <div class="m"></div>
+        </div>
+        <button class="act-btn ren" title="Rename page">✎</button>
+        <button class="act-btn del" title="Delete page">✕</button>
+      `;
+      row.querySelector('.t').textContent = pg.title;
+      row.querySelector('.m').textContent = `${(pg.template || 'craft').toUpperCase()}`;
+      row.addEventListener('click', async (e) => {
+        if (e.target.closest('.ren')) {
+          const next = prompt('Page title:', pg.title);
+          if (next && next.trim()) {
+            pg.title = next.trim().slice(0, 32);
+            savePagesMeta();
+            renderPageList();
+          }
+          return;
+        }
+        if (e.target.closest('.del')) {
+          if (pages.length === 1) {
+            if (confirm('Clear the only note page?')) {
+              strokes = [];
+              redoStack = [];
+              redrawAllInk();
+              updateHistoryButtons();
+              persistCurrentPage(true);
+            }
+            return;
+          }
+          if (!confirm(`Delete page "${pg.title}"?`)) return;
+          await idb.del(pg.id).catch(() => {});
+          pages = pages.filter((p) => p.id !== pg.id);
+          savePagesMeta();
+          if (ui.activePageId === pg.id) {
+            await loadPage(pages[0].id);
+          } else {
+            renderPageList();
+          }
+          return;
+        }
+        if (pg.id !== ui.activePageId) {
+          await persistCurrentPage(true);
+          await loadPage(pg.id);
+        }
+      });
+      list.appendChild(row);
+    }
+  }
+
+  $('btnNewPage').addEventListener('click', async () => {
+    await persistCurrentPage(true);
+    const num = pages.length + 1;
+    const pg = {
+      id: 'p_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5),
+      title: 'Page ' + num,
+      template: activePage() ? activePage().template : 'craft',
+      count: 0,
+    };
+    pages.push(pg);
+    savePagesMeta();
+    await loadPage(pg.id);
+  });
+
+  window.addEventListener('resize', resizeCanvases);
+  window.addEventListener('beforeunload', () => persistCurrentPage(true));
+
+  /* -------- Init -------- */
+  resizeCanvases();
+  loadPage(ui.activePageId);
+})();
+</script>
+</body>
+</html>

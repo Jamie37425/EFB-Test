@@ -1,0 +1,81 @@
+name: Build & Publish EFB-Test Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Ensure Android SDK Platform 34 & Build-Tools 34.0.0
+        shell: pwsh
+        run: |
+          $sdk = $env:ANDROID_HOME
+          if (-not $sdk) { $sdk = $env:ANDROID_SDK_ROOT }
+          $sdkMgr = Join-Path $sdk 'cmdline-tools\latest\bin\sdkmanager.bat'
+          if (Test-Path $sdkMgr) {
+            "y" | & $sdkMgr "platforms;android-34" "build-tools;34.0.0" | Out-Null
+          }
+
+      - name: Restore Android signing keystore (if configured)
+        shell: pwsh
+        env:
+          EFB_KEYSTORE_B64: ${{ secrets.EFB_KEYSTORE_B64 }}
+        run: |
+          if ($env:EFB_KEYSTORE_B64) {
+            [IO.File]::WriteAllBytes("android\efb.keystore", [Convert]::FromBase64String($env:EFB_KEYSTORE_B64))
+            Write-Host "Restored android\efb.keystore from secret."
+          } else {
+            Write-Host "No EFB_KEYSTORE_B64 secret set; android/build.ps1 will generate a test keystore."
+          }
+
+      - name: Compile Virtual-EFB.exe
+        shell: pwsh
+        run: |
+          & "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /optimize+ `
+            /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll `
+            /out:Virtual-EFB.exe tools\Server.cs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build OTA bundle (ota-manifest.json + efb-web-bundle.zip)
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $ver = if ($tag -match '^v(.+)$') { $Matches[1] } else { "" }
+          if ($ver) {
+            powershell -ExecutionPolicy Bypass -File tools\make-ota-bundle.ps1 -Version $ver -Notes "EFB-Test $tag"
+          } else {
+            powershell -ExecutionPolicy Bypass -File tools\make-ota-bundle.ps1 -Notes "EFB-Test manual build"
+          }
+
+      - name: Build EFB-Test.apk
+        shell: pwsh
+        run: |
+          powershell -ExecutionPolicy Bypass -File android\build.ps1
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          generate_release_notes: true
+          files: |
+            dist/ota-manifest.json
+            dist/efb-web-bundle.zip
+            EFB-Test.apk
+            Virtual-EFB.exe

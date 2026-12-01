@@ -1,0 +1,17 @@
+# Android build artifacts and temp files
+android/build/
+android/efb.keystore
+dist/
+*.apk
+*.idsig
+*.log
+*.tmp
+
+# Operating system files
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Editor directories
+.vscode/
+.idea/

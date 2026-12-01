@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <meta name="theme-color" content="#050b14" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>EFB-Test</title>
+  <script>
+    // If opened directly from disk (file://), redirect to the local server so cookies, logins & PDFs work
+    if (location.protocol === 'file:') {
+      location.replace('http://localhost:8088/');
+    }
+  </script>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <!-- B612: open-source font designed for cockpit displays -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&family=B612+Mono:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <!-- ================= STATUS BAR ================= -->
+  <header id="statusbar">
+    <div class="sb-left">
+      <span class="logo" id="logoBtn" title="Home Menu" style="cursor:pointer">EFB-TEST</span>
+      <span id="sbCallsign" class="callsign" title="Tap to refresh callsign from SimBrief" style="cursor:pointer"></span>
+      <!-- Active app quick controls (only shown when an app is open) -->
+      <div id="sbAppControls" class="sb-app-ctrls" hidden>
+        <span class="sb-sep"></span>
+        <span class="ab-icon" id="abIcon"></span>
+        <span class="ab-title" id="abTitle"></span>
+        <button class="sb-btn sb-btn-sm" id="abReload" title="Reload app">⟳</button>
+        <button class="sb-btn sb-btn-sm" id="abExternal" title="Open outside the EFB">↗</button>
+        <button class="sb-btn sb-btn-sm ab-close" id="abClose" title="Close app">✕</button>
+      </div>
+    </div>
+    <div class="sb-center">
+      <span id="utcClock" class="utc">--:--:--</span>
+      <span class="utc-sub"><span id="utcDate">----</span></span>
+    </div>
+    <div class="sb-right">
+      <div id="sbHomeActions" class="sb-home-actions">
+        <button type="button" class="sb-pill" id="btnServerIpPill" style="border-color:var(--green);color:var(--green);cursor:pointer;" title="PC Wi-Fi Sync Server IP" hidden></button>
+        <button class="sb-pill" id="btnEdit">EDIT</button>
+        <button class="sb-pill sb-pill-amber" id="btnAdd">+ ADD APP</button>
+      </div>
+      <div class="sb-item" id="battStatus" hidden title="Battery"><span class="batt"><span class="batt-fill"></span></span><span class="batt-label">--%</span></div>
+      <button class="sb-btn" id="btnFullscreen" title="Full screen" aria-label="Full screen">⛶</button>
+      <button class="sb-btn" id="btnSettings" title="Settings" aria-label="Settings">⚙</button>
+    </div>
+  </header>
+
+  <!-- ================= HOME / LAUNCHER ================= -->
+  <main id="home">
+    <div class="bg-watermark" aria-hidden="true">
+      <div class="bg-wm-title">EFB-TEST</div>
+      <div class="bg-wm-line"></div>
+      <div class="bg-wm-sub">OTA UPDATE TEST BUILD</div>
+    </div>
+    <div id="grid" class="grid"></div>
+    <p id="emptyMsg" class="empty" hidden>No apps yet. Tap <b>+ ADD APP</b> to add a website or HTML file.</p>
+  </main>
+
+  <!-- ================= APP VIEW (embedded apps) ================= -->
+  <section id="appview" hidden>
+    <div id="frames"></div>
+    <div id="embedHint" class="embed-hint" hidden>
+      <span>Blank page? This site may block being shown inside the EFB.</span>
+      <button class="btn btn-small" id="hintOpenExt">OPEN OUTSIDE ↗</button>
+      <button class="btn btn-small" id="hintAlwaysExt">ALWAYS OUTSIDE</button>
+      <button class="btn btn-small btn-ghost" id="hintDismiss" title="Don't show this again for this app">IT WORKS ✓</button>
+    </div>
+  </section>
+
+  <!-- ================= FLOATING HOME BUTTON (iPad / AssistiveTouch style) ================= -->
+  <button id="homeOrb" class="home-orb" title="Tap: Home Menu · Drag to move" aria-label="Home Menu" hidden>
+    <span class="orb-ring"><span class="orb-core"></span></span>
+  </button>
+
+  <!-- ================= ADD / EDIT APP DIALOG ================= -->
+  <dialog id="appDialog">
+    <form id="appForm" method="dialog" autocomplete="off">
+      <h2 id="appDialogTitle">ADD APP</h2>
+
+      <label>NAME
+        <input type="text" id="fName" maxlength="24" required placeholder="e.g. SimBrief" />
+      </label>
+
+      <div class="seg" role="radiogroup" aria-label="Source">
+        <label><input type="radio" name="fType" value="url" checked /><span>WEB ADDRESS</span></label>
+        <label><input type="radio" name="fType" value="file" /><span>HTML FILE</span></label>
+      </div>
+
+      <label id="rowUrl">WEB ADDRESS (URL)
+        <input type="text" id="fUrl" inputmode="url" placeholder="https://example.com  or  apps/checklist.html" />
+      </label>
+
+      <div id="rowFile" hidden>
+        <label>HTML FILE FROM THIS DEVICE
+          <input type="file" id="fFile" accept=".html,.htm,text/html" />
+        </label>
+        <p class="help" id="fFileInfo">Single-file HTML pages work best (CSS/JS inside the file).</p>
+      </div>
+
+      <div class="row2">
+        <label>ICON (emoji or letters)
+          <input type="text" id="fIcon" maxlength="4" placeholder="✈" />
+        </label>
+        <label>…OR ICON IMAGE
+          <input type="file" id="fIconImg" accept="image/*" />
+        </label>
+      </div>
+      <div class="icon-preview-row">
+        <div class="tile-icon preview" id="iconPreview">✈</div>
+        <button type="button" class="btn btn-small btn-ghost" id="btnClearIconImg" hidden>REMOVE IMAGE</button>
+      </div>
+
+      <fieldset class="colors">
+        <legend>COLOUR</legend>
+        <div id="colorChoices" class="color-choices"></div>
+      </fieldset>
+
+      <div class="seg" role="radiogroup" aria-label="Open mode">
+        <label><input type="radio" name="fMode" value="embed" checked /><span>OPEN INSIDE EFB</span></label>
+        <label><input type="radio" name="fMode" value="external" /><span>OPEN OUTSIDE</span></label>
+      </div>
+      <p class="help">Use "Open outside" for sites that refuse to load inside the EFB (blank screen).</p>
+
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-red" id="btnDeleteApp" hidden>DELETE</button>
+        <span class="ab-spacer"></span>
+        <button type="button" class="btn btn-ghost" id="btnCancelApp">CANCEL</button>
+        <button type="submit" class="btn btn-amber" id="btnSaveApp">SAVE</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ================= SETTINGS DIALOG ================= -->
+  <dialog id="settingsDialog">
+    <form method="dialog" id="settingsForm">
+      <h2>SETTINGS</h2>
+
+      <label>SIMBRIEF PILOT ID (pulls your active callsign to the top bar)
+        <div class="sb-id-row">
+          <input type="text" id="sSimbriefId" maxlength="24" placeholder="e.g. 123456" />
+          <button type="button" class="btn" id="btnFetchSimbrief">FETCH</button>
+        </div>
+        <span class="help" id="simbriefStatus"></span>
+      </label>
+
+      <label>DISPLAY BRIGHTNESS (night dimming)
+        <input type="range" id="sDim" min="0" max="70" step="5" value="0" />
+      </label>
+
+      <label class="check"><input type="checkbox" id="sWake" /> <span>KEEP SCREEN AWAKE</span></label>
+      <label class="check"><input type="checkbox" id="sSeconds" checked /> <span>SHOW SECONDS ON UTC CLOCK</span></label>
+
+      <label>SIMULATOR PC CONNECTION (for checklist & app sync)
+        <div class="sb-id-row">
+          <input type="text" id="sPcIp" maxlength="60" placeholder="e.g. 192.168.1.50" />
+          <button type="button" class="btn btn-amber" id="btnConnectPc">CONNECT</button>
+        </div>
+        <span class="help" id="pcIpStatus">Enter the IP shown on your PC screen (http://localhost) so this tablet syncs checklists.</span>
+      </label>
+
+
+      <h3>APP UPDATES (OTA)</h3>
+      <label>UPDATE SOURCE URL (GitHub Releases or owner/repo)
+        <div class="sb-id-row">
+          <input type="text" id="sOtaUrl" maxlength="200" placeholder="https://github.com/Jamie37425/EFB-Test/releases/latest/download" />
+          <button type="button" class="btn" id="btnCheckOta">CHECK</button>
+        </div>
+        <span class="help" id="otaVersionLine"></span>
+        <span class="help" id="otaStatus"></span>
+      </label>
+      <div class="btn-row" id="otaActionsRow" hidden>
+        <button type="button" class="btn btn-amber" id="btnInstallOta" hidden>INSTALL UPDATE</button>
+        <button type="button" class="btn btn-ghost" id="btnOtaRollback" hidden>REVERT TO BUILT-IN</button>
+      </div>
+
+      <h3>BACKUP</h3>
+      <div class="btn-row">
+        <button type="button" class="btn" id="btnExport">EXPORT APPS</button>
+        <button type="button" class="btn" id="btnImport">IMPORT APPS</button>
+        <input type="file" id="importFile" accept=".json,application/json" hidden />
+        <button type="button" class="btn btn-red" id="btnReset">RESET TO DEFAULTS</button>
+      </div>
+
+      <p class="help" id="aboutLine"></p>
+
+      <div class="dialog-actions">
+        <span class="ab-spacer"></span>
+        <button type="submit" class="btn btn-amber">CLOSE</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" hidden></div>
+  <div id="dimmer" aria-hidden="true"></div>
+
+  <script src="js/app.js"></script>
+</body>
+</html>
