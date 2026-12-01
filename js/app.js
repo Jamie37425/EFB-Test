@@ -8,7 +8,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '2.4.9';
+  const VERSION = '2.4.10';
   const NATIVE = !!window.EFBNative;   // true when running inside the EFB Android app
   const DEFAULT_OTA_URL = 'https://github.com/Jamie37425/EFB-Test/releases/latest/download';
   const DEFAULT_STAMP = 1794585000000;
@@ -949,7 +949,8 @@
       if (data.updateAvailable) {
         pendingOta = data;
         const sizeKb = data.bundleSize ? ` (${Math.round(data.bundleSize / 1024)} KB)` : '';
-        const notes = data.notes ? ` · ${data.notes}` : '';
+        const firstNote = data.notes ? String(data.notes).split('\n')[0].replace(/^[•\-*]\s*/, '') : '';
+        const notes = firstNote ? ` · ${firstNote}` : '';
         if (statusEl) {
           statusEl.style.color = 'var(--green)';
           statusEl.textContent = `Update available: v${data.remoteVersion}${sizeKb}${notes}`;
@@ -1050,14 +1051,86 @@
     }
   };
 
-  if ($('btnCheckOta')) $('btnCheckOta').addEventListener('click', () => checkForOtaUpdate(false));
-  if ($('btnInstallOta')) $('btnInstallOta').addEventListener('click', () => installOtaUpdate());
-  if ($('btnUpdatePill')) {
-    $('btnUpdatePill').addEventListener('click', () => {
-      if (!pendingOta) return;
+  const clDlg = $('changelogDialog');
+
+  function renderChangelogEntries(entries) {
+    const list = $('clList');
+    if (!list) return;
+    list.textContent = '';
+    entries.forEach((en) => {
+      const box = document.createElement('div');
+      box.className = 'cl-entry';
+      const head = document.createElement('div');
+      head.className = 'cl-head';
+      const ver = document.createElement('span');
+      ver.className = 'cl-ver';
+      ver.textContent = 'v' + String(en.version || '').replace(/^v/i, '');
+      if (String(en.version) === VERSION) ver.textContent += ' (INSTALLED)';
+      const dt = document.createElement('span');
+      dt.className = 'cl-date';
+      dt.textContent = en.date || '';
+      head.append(ver, dt);
+      const ul = document.createElement('ul');
+      ul.className = 'cl-items';
+      (en.changes || []).forEach((line) => {
+        const li = document.createElement('li');
+        li.textContent = line;
+        ul.appendChild(li);
+      });
+      box.append(head, ul);
+      list.appendChild(box);
+    });
+  }
+
+  async function openChangelogDialog() {
+    if (!clDlg) return;
+    if ($('clDialogTitle')) $('clDialogTitle').textContent = 'CHANGELOG';
+    if ($('btnClInstall')) $('btnClInstall').hidden = true;
+    const list = $('clList');
+    if (list) list.innerHTML = '<p class="help">Loading changelog...</p>';
+    clDlg.showModal();
+    try {
+      const r = await fetch('js/changelog.json?t=' + Date.now(), { cache: 'no-store' });
+      const entries = await r.json();
+      if (Array.isArray(entries) && entries.length) renderChangelogEntries(entries);
+      else if (list) list.innerHTML = '<p class="help">No changelog entries found.</p>';
+    } catch {
+      if (list) list.innerHTML = '<p class="help">Could not load changelog.</p>';
+    }
+  }
+
+  function openUpdatePromptDialog() {
+    if (!pendingOta) return;
+    if (!clDlg) {
       if (!confirm(`Update EFB to v${pendingOta.remoteVersion} now?\n\nYour apps, checklists, and settings will be kept.`)) return;
       installOtaUpdate();
+      return;
+    }
+    if ($('clDialogTitle')) $('clDialogTitle').textContent = `UPDATE AVAILABLE · v${pendingOta.remoteVersion}`;
+    const rawNotes = String(pendingOta.notes || '').trim();
+    const lines = rawNotes
+      ? rawNotes.split(/\r?\n/).map((s) => s.replace(/^[•\-*]\s*/, '').trim()).filter(Boolean)
+      : [`EFB v${pendingOta.remoteVersion} is ready to install.`];
+    const sizeKb = pendingOta.bundleSize ? `${Math.round(pendingOta.bundleSize / 1024)} KB` : '';
+    renderChangelogEntries([{ version: pendingOta.remoteVersion, date: sizeKb, changes: lines }]);
+    if ($('btnClInstall')) {
+      $('btnClInstall').textContent = `INSTALL v${pendingOta.remoteVersion}`;
+      $('btnClInstall').hidden = false;
+    }
+    clDlg.showModal();
+  }
+
+  if ($('btnCheckOta')) $('btnCheckOta').addEventListener('click', () => checkForOtaUpdate(false));
+  if ($('btnChangelog')) $('btnChangelog').addEventListener('click', () => openChangelogDialog());
+  if ($('btnInstallOta')) $('btnInstallOta').addEventListener('click', () => installOtaUpdate());
+  if ($('btnClInstall')) {
+    $('btnClInstall').addEventListener('click', () => {
+      if (clDlg && clDlg.open) clDlg.close();
+      installOtaUpdate();
     });
+  }
+  if ($('btnUpdatePill')) {
+    $('btnUpdatePill').addEventListener('click', () => openUpdatePromptDialog());
   }
   if ($('btnOtaRollback')) {
     $('btnOtaRollback').addEventListener('click', () => {

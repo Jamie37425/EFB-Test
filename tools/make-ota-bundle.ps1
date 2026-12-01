@@ -1,4 +1,4 @@
-# Packages Virtual EFB web assets into dist/efb-web-bundle.zip + dist/ota-manifest.json
+﻿# Packages Virtual EFB web assets into dist/efb-web-bundle.zip + dist/ota-manifest.json
 # Usage: powershell -ExecutionPolicy Bypass -File tools\make-ota-bundle.ps1 [-Version 2.4.1-test] [-Notes "Test update"] [-OutDir dist]
 param(
   [string]$Version = '',
@@ -76,6 +76,19 @@ try {
 
 $zipInfo = Get-Item $zipPath
 $hash = (Get-FileHash -Algorithm SHA256 $zipPath).Hash.ToLowerInvariant()
+
+# Pull bullet-point release notes from js/changelog.json if available
+$clPath = Join-Path $proj 'js\changelog.json'
+if (Test-Path $clPath) {
+  try {
+    $clList = @(ConvertFrom-Json ([IO.File]::ReadAllText($clPath, [Text.Encoding]::UTF8)))
+    $match = $clList | Where-Object { $_.version -eq $Version } | Select-Object -First 1
+    if (-not $match -and $clList.Count -gt 0) { $match = $clList[0] }
+    if ($match -and $match.changes -and @($match.changes).Count -gt 0) {
+      $Notes = (@($match.changes) | ForEach-Object { "• $_" }) -join "`n"
+    }
+  } catch {}
+}
 
 $manifest = [ordered]@{
   version          = $Version

@@ -1,0 +1,86 @@
+[
+  {
+    "version": "2.4.10",
+    "date": "2026-12-01",
+    "changes": [
+      "Added in-app Changelog viewer in Settings (APP UPDATES → CHANGELOG)",
+      "Added What's New release notes dialog when tapping the top-bar UPDATE pill"
+    ]
+  },
+  {
+    "version": "2.4.9",
+    "date": "2026-12-01",
+    "changes": [
+      "Improved mobile phone top bar with a clean 2-row layout so buttons and clock never overlap",
+      "Adjusted background watermark sizing for narrow portrait screens"
+    ]
+  },
+  {
+    "version": "2.4.8",
+    "date": "2026-12-01",
+    "changes": [
+      "Saved custom background photos now appear as live thumbnail swatches in Settings (up to 6 photos)",
+      "Two-way sync of saved custom photos between PC browser and Android app",
+      "Added one-tap × delete button on saved photo swatches"
+    ]
+  },
+  {
+    "version": "2.4.7",
+    "date": "2026-12-01",
+    "changes": [
+      "Removed redundant USE DEFAULT button in background picker",
+      "Added two-way custom background photo sync"
+    ]
+  },
+  {
+    "version": "2.4.6",
+    "date": "2026-12-01",
+    "changes": [
+      "Added customizable EFB backgrounds (Cockpit Blue Default, OLED Black, Night Radar, Carbon Slate, Dusk Horizon, and Custom Photo upload)",
+      "Fixed app icon size slider scaling on portrait phones"
+    ]
+  },
+  {
+    "version": "2.4.5",
+    "date": "2026-12-01",
+    "changes": [
+      "Packaged clean version-free download ZIP (EFB-Test.zip) with no version number in the extracted folder name"
+    ]
+  },
+  {
+    "version": "2.4.4",
+    "date": "2026-12-01",
+    "changes": [
+      "Added one-tap green UPDATE pill on the top bar whenever a new GitHub release is available"
+    ]
+  },
+  {
+    "version": "2.4.3",
+    "date": "2026-12-01",
+    "changes": [
+      "Added live APP ICON SIZE slider (44px–108px) in Settings, synced across devices"
+    ]
+  },
+  {
+    "version": "2.4.2",
+    "date": "2026-12-01",
+    "changes": [
+      "Hid unused Simulator PC IP input and CONNECT button when viewing in the PC browser"
+    ]
+  },
+  {
+    "version": "2.4.1",
+    "date": "2026-12-01",
+    "changes": [
+      "Switched Start-EFB.bat to a Windows 11 Smart App Control-safe PowerShell companion server",
+      "Simplified Settings APP UPDATES UI with automatic GitHub Releases checking"
+    ]
+  },
+  {
+    "version": "2.4.0",
+    "date": "2026-12-01",
+    "changes": [
+      "Added Over-The-Air (OTA) web bundle updater for Android tablets and PC Companion Server with SHA-256 verification and automatic rollback"
+    ]
+  }
+]

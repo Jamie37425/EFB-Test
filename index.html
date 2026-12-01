@@ -207,6 +207,7 @@
       <h3>APP UPDATES</h3>
       <div class="btn-row">
         <button type="button" class="btn" id="btnCheckOta">CHECK FOR UPDATES</button>
+        <button type="button" class="btn btn-ghost" id="btnChangelog">CHANGELOG</button>
         <button type="button" class="btn btn-amber" id="btnInstallOta" hidden>INSTALL UPDATE</button>
         <button type="button" class="btn btn-ghost" id="btnOtaRollback" hidden>REVERT TO BUILT-IN</button>
       </div>
@@ -226,6 +227,19 @@
       <div class="dialog-actions">
         <span class="ab-spacer"></span>
         <button type="submit" class="btn btn-amber">CLOSE</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ================= CHANGELOG / UPDATE DETAILS DIALOG ================= -->
+  <dialog id="changelogDialog">
+    <form method="dialog">
+      <h2 id="clDialogTitle">CHANGELOG</h2>
+      <div id="clList" class="cl-list"></div>
+      <div class="dialog-actions">
+        <span class="ab-spacer"></span>
+        <button type="button" class="btn btn-amber" id="btnClInstall" hidden>INSTALL UPDATE</button>
+        <button type="submit" class="btn btn-ghost">CLOSE</button>
       </div>
     </form>
   </dialog>
