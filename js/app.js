@@ -759,9 +759,10 @@
       ipInput.value = pcBase.replace(/^https?:\/\//i, '').replace(/\/$/, '');
     }
 
+    const pcRow = $('pcConnectRow') || (ipInput && ipInput.closest('.sb-id-row'));
     if (!NATIVE && location.protocol.startsWith('http')) {
       // Running on PC browser: hide unused IP input & CONNECT button
-      if ($('pcConnectRow')) $('pcConnectRow').hidden = true;
+      if (pcRow) pcRow.hidden = true;
       try {
         const r = await fetch('api/info?t=' + Date.now(), { cache: 'no-store' });
         if (r.ok) {
@@ -774,8 +775,8 @@
           }
         }
       } catch {}
-    } else if ($('pcConnectRow')) {
-      $('pcConnectRow').hidden = false;
+    } else if (pcRow) {
+      pcRow.hidden = false;
     }
 
     let currentVal = ipInput.value.trim().replace(/^https?:\/\//i, '').replace(/\/$/, '');
