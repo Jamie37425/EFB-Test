@@ -369,9 +369,40 @@ body.bg-custom .tile-name { text-shadow: 0 1px 4px rgba(0,0,0,0.95), 0 0 8px rgb
 
 /* ================= SMALL SCREENS (portrait phone/tablet) ================= */
 @media (max-width: 700px) {
-  :root { --sb-h: 58px; }
+  :root { --sb-h: 66px; }
+  #statusbar {
+    height: auto;
+    min-height: calc(var(--sb-h) + env(safe-area-inset-top));
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    row-gap: 6px;
+    column-gap: 6px;
+    padding: calc(env(safe-area-inset-top) + 6px) 10px 6px;
+  }
+  .sb-left, .sb-right { display: contents; }
+  #logoBtn { order: 1; }
+  .sb-center { order: 2; flex: 1; justify-content: center; gap: 5px; }
+  #battStatus { order: 3; }
+  #btnFullscreen { order: 4; }
+  #btnSettings { order: 5; }
+  #sbHomeActions, #sbAppControls {
+    order: 10;
+    flex: 1 0 100%;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-top: 4px;
+    border-top: 1px solid rgba(31, 61, 99, 0.45);
+  }
+  .sb-sep { display: none; }
+  .sb-pill { height: 24px; padding: 0 10px; font-size: 10px; }
   .callsign, #ltClock, .sb-item .tag, #netStatus .net-label { display: none; }
-  .utc { font-size: 22px; }
+  .utc { font-size: 15px; letter-spacing: 1px; }
+  .utc-sub { font-size: 9px; letter-spacing: 0.5px; }
+  .bg-wm-title { font-size: clamp(28px, 8.5vw, 44px); letter-spacing: 6px; }
+  .bg-wm-sub { font-size: 10px; letter-spacing: 4px; }
   .grid { grid-template-columns: repeat(auto-fill, minmax(calc(var(--icon-size, 60px) + 30px), 1fr)); gap: 14px 8px; }
   .row2 { grid-template-columns: 1fr; }
 }
