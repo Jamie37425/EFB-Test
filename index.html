@@ -161,6 +161,38 @@
         <input type="range" id="sIconSize" min="44" max="108" step="4" value="60" />
       </label>
 
+      <label>EFB BACKGROUND
+        <div class="bg-swatches" id="bgSwatches">
+          <button type="button" class="bg-swatch" data-bg="default">
+            <span class="bg-swatch-chip" style="background:radial-gradient(ellipse at 50% 0%, #0d2140 0%, #050b14 75%)"></span>
+            <span>DEFAULT</span>
+          </button>
+          <button type="button" class="bg-swatch" data-bg="oled">
+            <span class="bg-swatch-chip" style="background:#000000"></span>
+            <span>OLED BLACK</span>
+          </button>
+          <button type="button" class="bg-swatch" data-bg="radar">
+            <span class="bg-swatch-chip" style="background:radial-gradient(ellipse at 50% 0%, #092b1e 0%, #030d09 75%)"></span>
+            <span>NIGHT RADAR</span>
+          </button>
+          <button type="button" class="bg-swatch" data-bg="slate">
+            <span class="bg-swatch-chip" style="background:radial-gradient(ellipse at 50% 0%, #232a34 0%, #0d1015 75%)"></span>
+            <span>CARBON SLATE</span>
+          </button>
+          <button type="button" class="bg-swatch" data-bg="dusk">
+            <span class="bg-swatch-chip" style="background:linear-gradient(180deg, #0b1630 0%, #1d2238 55%, #3a261e 100%)"></span>
+            <span>DUSK HORIZON</span>
+          </button>
+        </div>
+      </label>
+      <div class="btn-row">
+        <button type="button" class="btn btn-small" id="btnBgUpload">CUSTOM PHOTO</button>
+        <input type="file" id="bgFile" accept="image/*" hidden />
+        <button type="button" class="btn btn-small btn-ghost" id="btnBgDefault">USE DEFAULT</button>
+      </div>
+      <label style="display:none">
+      </label>
+
       <label class="check"><input type="checkbox" id="sWake" /> <span>KEEP SCREEN AWAKE</span></label>
       <label class="check"><input type="checkbox" id="sSeconds" checked /> <span>SHOW SECONDS ON UTC CLOCK</span></label>
 

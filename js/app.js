@@ -8,7 +8,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '2.4.5';
+  const VERSION = '2.4.6';
   const NATIVE = !!window.EFBNative;   // true when running inside the EFB Android app
   const DEFAULT_OTA_URL = 'https://github.com/Jamie37425/EFB-Test/releases/latest/download';
   const DEFAULT_STAMP = 1794585000000;
@@ -25,7 +25,7 @@
 
   const DEFAULT_APPS = [{"id":"chk","name":"Checklists","type":"url","url":"apps/checklist.html","icon":"☑","color":"#16a34a","mode":"embed"},{"id":"notes","name":"Notes","type":"url","url":"apps/notes.html","icon":"📝","color":"#ffb300","mode":"embed"},{"id":"calc","name":"Wind & Conv","type":"url","url":"apps/calc.html","icon":"🧭","color":"#0a9fd6","mode":"embed"},{"id":"windy","name":"Windy","type":"url","url":"apps/windy.html","icon":"🌀","color":"#7c3aed","mode":"embed","embedOk":true}];
 
-  const DEFAULT_SETTINGS = {"simbriefId":"","callsign":"","dim":0,"iconSize":60,"wake":true,"seconds":false,"dismissedBuiltins":[]};
+  const DEFAULT_SETTINGS = {"simbriefId":"","callsign":"","dim":0,"iconSize":60,"bg":"default","wake":true,"seconds":false,"dismissedBuiltins":[]};
 
   /* ---------------- tiny IndexedDB key/value store (for HTML files) ---------------- */
   const idb = (() => {
@@ -1174,6 +1174,97 @@
   $('sWake').addEventListener('change', () => { settings.wake = $('sWake').checked; saveSettings(); applyWake(); });
   $('sSeconds').addEventListener('change', () => { settings.seconds = $('sSeconds').checked; saveSettings(); tick(); });
 
+  const BG_PRESETS = ['default', 'oled', 'radar', 'slate', 'dusk', 'custom'];
+  let cachedCustomBg = null;
+
+  function compressBgImage(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Could not read image'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Invalid image file'));
+        img.onload = () => {
+          const maxDim = 1920;
+          let w = img.naturalWidth || img.width;
+          let h = img.naturalHeight || img.height;
+          if (w > maxDim || h > maxDim) {
+            const scale = maxDim / Math.max(w, h);
+            w = Math.round(w * scale);
+            h = Math.round(h * scale);
+          }
+          const c = document.createElement('canvas');
+          c.width = w; c.height = h;
+          const ctx = c.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(c.toDataURL('image/jpeg', 0.82));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function applyBackground() {
+    const mode = BG_PRESETS.includes(settings.bg) ? settings.bg : 'default';
+    BG_PRESETS.forEach((p) => document.body.classList.remove('bg-' + p));
+    if (mode === 'custom') {
+      if (!cachedCustomBg) {
+        try { cachedCustomBg = await idb.get('__customBg'); } catch {}
+      }
+      if (cachedCustomBg) {
+        document.body.classList.add('bg-custom');
+        document.body.style.backgroundImage = `linear-gradient(rgba(5,11,20,0.42), rgba(5,11,20,0.42)), url("${cachedCustomBg}")`;
+      } else {
+        document.body.classList.add('bg-default');
+        document.body.style.backgroundImage = '';
+      }
+    } else {
+      document.body.classList.add('bg-' + mode);
+      document.body.style.backgroundImage = '';
+    }
+    document.querySelectorAll('#bgSwatches .bg-swatch').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.bg === mode);
+    });
+  }
+
+  document.querySelectorAll('#bgSwatches .bg-swatch').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      settings.bg = btn.dataset.bg || 'default';
+      saveSettings();
+      applyBackground();
+      toast(settings.bg === 'default' ? 'Background: Cockpit Blue (Default)' : `Background: ${btn.textContent.trim()}`);
+    });
+  });
+  if ($('btnBgDefault')) {
+    $('btnBgDefault').addEventListener('click', () => {
+      settings.bg = 'default';
+      saveSettings();
+      applyBackground();
+      toast('Background reset to default');
+    });
+  }
+  if ($('btnBgUpload') && $('bgFile')) {
+    $('btnBgUpload').addEventListener('click', () => $('bgFile').click());
+    $('bgFile').addEventListener('change', async () => {
+      const f = $('bgFile').files[0];
+      $('bgFile').value = '';
+      if (!f) return;
+      try {
+        toast('Processing background image...');
+        const dataUrl = await compressBgImage(f);
+        cachedCustomBg = dataUrl;
+        await idb.set('__customBg', dataUrl);
+        settings.bg = 'custom';
+        saveSettings();
+        await applyBackground();
+        toast('Custom background applied');
+      } catch (err) {
+        toast(err.message || 'Could not load image');
+      }
+    });
+  }
+
   function applySettings() {
     if ($('sSimbriefId')) $('sSimbriefId').value = settings.simbriefId || '';
     $('sbCallsign').textContent = settings.callsign || '';
@@ -1182,6 +1273,7 @@
     document.documentElement.style.setProperty('--icon-size', iconSz + 'px');
     if ($('sIconSize')) $('sIconSize').value = iconSz;
     if ($('sIconSizeVal')) $('sIconSizeVal').textContent = iconSz + 'px';
+    applyBackground();
   }
 
   // export / import / reset

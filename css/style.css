@@ -329,6 +329,25 @@ fieldset.colors legend { font-size: 11px; letter-spacing: 2px; color: var(--dim)
 .dialog-actions { display: flex; gap: 10px; align-items: center; margin-top: 6px; }
 .btn-row { display: flex; gap: 10px; flex-wrap: wrap; }
 
+/* ================= BACKGROUND PRESETS & PICKER ================= */
+body.bg-default { background: radial-gradient(ellipse at 50% 0%, #0d2140 0%, #050b14 70%) fixed; }
+body.bg-oled    { background: #000000 fixed; }
+body.bg-radar   { background: radial-gradient(ellipse at 50% 0%, #092b1e 0%, #030d09 72%) fixed; }
+body.bg-slate   { background: radial-gradient(ellipse at 50% 0%, #232a34 0%, #0d1015 72%) fixed; }
+body.bg-dusk    { background: linear-gradient(180deg, #0b1630 0%, #1d2238 55%, #3a261e 100%) fixed; }
+body.bg-custom  { background-size: cover; background-position: center; background-repeat: no-repeat; background-attachment: fixed; }
+body.bg-custom .bg-watermark { display: none; }
+body.bg-custom .tile-name { text-shadow: 0 1px 4px rgba(0,0,0,0.95), 0 0 8px rgba(0,0,0,0.85); }
+
+.bg-swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-top: 4px; }
+.bg-swatch {
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+  padding: 6px; border-radius: 8px; border: 1.5px solid var(--line);
+  background: var(--bg); color: var(--dim); font-size: 10px; letter-spacing: 1px;
+}
+.bg-swatch.active { border-color: var(--cyan); color: var(--cyan); box-shadow: 0 0 0 1px var(--cyan); }
+.bg-swatch-chip { width: 100%; height: 28px; border-radius: 5px; border: 1px solid rgba(255,255,255,0.12); }
+
 /* ================= TOAST & DIMMER ================= */
 .toast {
   position: fixed; left: 50%; bottom: calc(var(--dock-h) + 20px); transform: translateX(-50%);
@@ -345,7 +364,6 @@ fieldset.colors legend { font-size: 11px; letter-spacing: 2px; color: var(--dim)
   :root { --sb-h: 58px; }
   .callsign, #ltClock, .sb-item .tag, #netStatus .net-label { display: none; }
   .utc { font-size: 22px; }
-  .grid { grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 14px 8px; }
-  .tile-icon { width: 52px; height: 52px; font-size: 24px; border-radius: 13px; }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(calc(var(--icon-size, 60px) + 30px), 1fr)); gap: 14px 8px; }
   .row2 { grid-template-columns: 1fr; }
 }
