@@ -8,7 +8,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '2.4.1';
+  const VERSION = '2.4.2';
   const NATIVE = !!window.EFBNative;   // true when running inside the EFB Android app
   const DEFAULT_OTA_URL = 'https://github.com/Jamie37425/EFB-Test/releases/latest/download';
   const DEFAULT_STAMP = 1794585000000;
@@ -760,7 +760,8 @@
     }
 
     if (!NATIVE && location.protocol.startsWith('http')) {
-      // Running on PC browser
+      // Running on PC browser: hide unused IP input & CONNECT button
+      if ($('pcConnectRow')) $('pcConnectRow').hidden = true;
       try {
         const r = await fetch('api/info?t=' + Date.now(), { cache: 'no-store' });
         if (r.ok) {
@@ -773,6 +774,8 @@
           }
         }
       } catch {}
+    } else if ($('pcConnectRow')) {
+      $('pcConnectRow').hidden = false;
     }
 
     let currentVal = ipInput.value.trim().replace(/^https?:\/\//i, '').replace(/\/$/, '');
