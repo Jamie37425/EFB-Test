@@ -8,7 +8,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '2.4.3';
+  const VERSION = '2.4.4';
   const NATIVE = !!window.EFBNative;   // true when running inside the EFB Android app
   const DEFAULT_OTA_URL = 'https://github.com/Jamie37425/EFB-Test/releases/latest/download';
   const DEFAULT_STAMP = 1794585000000;
@@ -906,6 +906,7 @@
     if (statusEl && !silent) { statusEl.style.color = 'var(--dim)'; statusEl.textContent = 'Checking GitHub for updates...'; }
     pendingOta = null;
     if (btnInstall) btnInstall.hidden = true;
+    if ($('btnUpdatePill')) $('btnUpdatePill').hidden = true;
 
     try {
       let data;
@@ -957,7 +958,12 @@
           btnInstall.textContent = `INSTALL v${data.remoteVersion}`;
           btnInstall.hidden = false;
         }
-        toast(`Update v${data.remoteVersion} available (open Settings to install)`, 3500);
+        if ($('btnUpdatePill')) {
+          $('btnUpdatePill').textContent = `↑ UPDATE v${data.remoteVersion}`;
+          $('btnUpdatePill').disabled = false;
+          $('btnUpdatePill').hidden = false;
+        }
+        toast(`Update v${data.remoteVersion} available`, 3500);
       } else {
         if (!silent && statusEl) {
           statusEl.style.color = 'var(--green)';
@@ -980,6 +986,7 @@
     const statusEl = $('otaStatus');
     const btnInstall = $('btnInstallOta');
     if (btnInstall) { btnInstall.disabled = true; btnInstall.textContent = 'INSTALLING...'; }
+    if ($('btnUpdatePill')) { $('btnUpdatePill').disabled = true; $('btnUpdatePill').textContent = 'UPDATING...'; }
 
     if (NATIVE) {
       if (typeof window.EFBNative.otaInstallZip !== 'function') {
@@ -1017,6 +1024,7 @@
         statusEl.textContent = `Install failed: ${err.message || err}`;
       }
       if (btnInstall) { btnInstall.disabled = false; btnInstall.textContent = `INSTALL v${pendingOta.remoteVersion}`; }
+      if ($('btnUpdatePill')) { $('btnUpdatePill').disabled = false; $('btnUpdatePill').textContent = `↑ UPDATE v${pendingOta.remoteVersion}`; }
     }
   }
 
@@ -1034,13 +1042,23 @@
     } else if (ev.status === 'error') {
       if (statusEl) { statusEl.style.color = 'var(--red)'; statusEl.textContent = `Install failed: ${ev.message}`; }
       if (btnInstall) { btnInstall.disabled = false; btnInstall.textContent = 'INSTALL UPDATE'; }
+      if ($('btnUpdatePill') && pendingOta) { $('btnUpdatePill').disabled = false; $('btnUpdatePill').textContent = `↑ UPDATE v${pendingOta.remoteVersion}`; }
+      toast(`Update failed: ${ev.message}`, 3500);
     } else {
       if (statusEl) { statusEl.style.color = 'var(--dim)'; statusEl.textContent = `${ev.message} (${ev.pct || 0}%)`; }
+      if ($('btnUpdatePill') && !$('btnUpdatePill').hidden) $('btnUpdatePill').textContent = `UPDATING ${ev.pct || 0}%`;
     }
   };
 
   if ($('btnCheckOta')) $('btnCheckOta').addEventListener('click', () => checkForOtaUpdate(false));
   if ($('btnInstallOta')) $('btnInstallOta').addEventListener('click', () => installOtaUpdate());
+  if ($('btnUpdatePill')) {
+    $('btnUpdatePill').addEventListener('click', () => {
+      if (!pendingOta) return;
+      if (!confirm(`Update EFB to v${pendingOta.remoteVersion} now?\n\nYour apps, checklists, and settings will be kept.`)) return;
+      installOtaUpdate();
+    });
+  }
   if ($('btnOtaRollback')) {
     $('btnOtaRollback').addEventListener('click', () => {
       if (!confirm('Revert to the built-in APK version? Your apps, checklists, and settings will be kept.')) return;
