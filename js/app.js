@@ -8,7 +8,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '2.4.7';
+  const VERSION = '2.4.8';
   const NATIVE = !!window.EFBNative;   // true when running inside the EFB Android app
   const DEFAULT_OTA_URL = 'https://github.com/Jamie37425/EFB-Test/releases/latest/download';
   const DEFAULT_STAMP = 1794585000000;
@@ -25,7 +25,7 @@
 
   const DEFAULT_APPS = [{"id":"chk","name":"Checklists","type":"url","url":"apps/checklist.html","icon":"☑","color":"#16a34a","mode":"embed"},{"id":"notes","name":"Notes","type":"url","url":"apps/notes.html","icon":"📝","color":"#ffb300","mode":"embed"},{"id":"calc","name":"Wind & Conv","type":"url","url":"apps/calc.html","icon":"🧭","color":"#0a9fd6","mode":"embed"},{"id":"windy","name":"Windy","type":"url","url":"apps/windy.html","icon":"🌀","color":"#7c3aed","mode":"embed","embedOk":true}];
 
-  const DEFAULT_SETTINGS = {"simbriefId":"","callsign":"","dim":0,"iconSize":60,"bg":"default","bgImg":"","wake":true,"seconds":false,"dismissedBuiltins":[]};
+  const DEFAULT_SETTINGS = {"simbriefId":"","callsign":"","dim":0,"iconSize":60,"bg":"default","bgImg":"","customBgs":[],"wake":true,"seconds":false,"dismissedBuiltins":[]};
 
   /* ---------------- tiny IndexedDB key/value store (for HTML files) ---------------- */
   const idb = (() => {
@@ -1174,8 +1174,8 @@
   $('sWake').addEventListener('change', () => { settings.wake = $('sWake').checked; saveSettings(); applyWake(); });
   $('sSeconds').addEventListener('change', () => { settings.seconds = $('sSeconds').checked; saveSettings(); tick(); });
 
-  const BG_PRESETS = ['default', 'oled', 'radar', 'slate', 'dusk', 'custom'];
-  let cachedCustomBg = null;
+  const BG_PRESETS = ['default', 'oled', 'radar', 'slate', 'dusk'];
+  const MAX_CUSTOM_BGS = 6;
 
   function compressBgImage(file) {
     return new Promise((resolve, reject) => {
@@ -1185,7 +1185,7 @@
         const img = new Image();
         img.onerror = () => reject(new Error('Invalid image file'));
         img.onload = () => {
-          const maxDim = 1280;
+          const maxDim = 1024;
           let w = img.naturalWidth || img.width;
           let h = img.naturalHeight || img.height;
           if (w > maxDim || h > maxDim) {
@@ -1197,7 +1197,7 @@
           c.width = w; c.height = h;
           const ctx = c.getContext('2d');
           ctx.drawImage(img, 0, 0, w, h);
-          resolve(c.toDataURL('image/jpeg', 0.75));
+          resolve(c.toDataURL('image/jpeg', 0.72));
         };
         img.src = reader.result;
       };
@@ -1205,35 +1205,93 @@
     });
   }
 
-  async function applyBackground() {
-    const mode = BG_PRESETS.includes(settings.bg) ? settings.bg : 'default';
-    BG_PRESETS.forEach((p) => document.body.classList.remove('bg-' + p));
-    if (mode === 'custom') {
-      let imgUrl = settings.bgImg || cachedCustomBg || '';
-      if (!imgUrl) {
-        try { imgUrl = (await idb.get('__customBg')) || ''; } catch {}
-      }
-      if (imgUrl) {
-        cachedCustomBg = imgUrl;
+  function ensureCustomBgsMigrated() {
+    if (!Array.isArray(settings.customBgs)) settings.customBgs = [];
+    // Migrate v2.4.7 single bgImg into customBgs list
+    if (settings.bgImg && !settings.customBgs.some((b) => b.dataUrl === settings.bgImg)) {
+      const id = 'bg_' + uid();
+      settings.customBgs.push({ id, name: 'PHOTO 1', dataUrl: settings.bgImg });
+      if (settings.bg === 'custom') settings.bg = 'custom:' + id;
+      settings.bgImg = '';
+    }
+  }
+
+  function renderCustomBgSwatches() {
+    const wrap = $('bgSwatches');
+    if (!wrap) return;
+    ensureCustomBgsMigrated();
+    wrap.querySelectorAll('.bg-swatch[data-custom="1"]').forEach((el) => el.remove());
+
+    settings.customBgs.forEach((item, idx) => {
+      const key = 'custom:' + item.id;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'bg-swatch';
+      btn.dataset.bg = key;
+      btn.dataset.custom = '1';
+
+      const chip = document.createElement('span');
+      chip.className = 'bg-swatch-chip';
+      chip.style.backgroundImage = `url("${item.dataUrl}")`;
+
+      const lbl = document.createElement('span');
+      lbl.textContent = item.name || `PHOTO ${idx + 1}`;
+
+      const del = document.createElement('span');
+      del.className = 'bg-swatch-del';
+      del.textContent = '×';
+      del.title = 'Remove photo';
+      del.addEventListener('click', (e) => {
+        e.stopPropagation();
+        settings.customBgs = settings.customBgs.filter((b) => b.id !== item.id);
+        if (settings.bg === key) settings.bg = 'default';
+        saveSettings();
+        applyBackground();
+        toast('Photo removed');
+      });
+
+      btn.append(chip, lbl, del);
+      btn.addEventListener('click', () => {
+        settings.bg = key;
+        saveSettings();
+        applyBackground();
+        toast(`Background: ${lbl.textContent}`);
+      });
+      wrap.appendChild(btn);
+    });
+  }
+
+  function applyBackground() {
+    ensureCustomBgsMigrated();
+    renderCustomBgSwatches();
+    const cur = settings.bg || 'default';
+    [...BG_PRESETS, 'custom'].forEach((p) => document.body.classList.remove('bg-' + p));
+
+    if (cur.startsWith('custom:')) {
+      const id = cur.slice('custom:'.length);
+      const found = settings.customBgs.find((b) => b.id === id);
+      if (found && found.dataUrl) {
         document.body.classList.add('bg-custom');
-        document.body.style.backgroundImage = `linear-gradient(rgba(5,11,20,0.42), rgba(5,11,20,0.42)), url("${imgUrl}")`;
+        document.body.style.backgroundImage = `linear-gradient(rgba(5,11,20,0.42), rgba(5,11,20,0.42)), url("${found.dataUrl}")`;
       } else {
+        settings.bg = 'default';
         document.body.classList.add('bg-default');
         document.body.style.backgroundImage = '';
       }
     } else {
-      document.body.classList.add('bg-' + mode);
+      const preset = BG_PRESETS.includes(cur) ? cur : 'default';
+      document.body.classList.add('bg-' + preset);
       document.body.style.backgroundImage = '';
     }
+
     document.querySelectorAll('#bgSwatches .bg-swatch').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.bg === mode);
+      btn.classList.toggle('active', btn.dataset.bg === (settings.bg || 'default'));
     });
   }
 
   document.querySelectorAll('#bgSwatches .bg-swatch').forEach((btn) => {
     btn.addEventListener('click', () => {
       settings.bg = btn.dataset.bg || 'default';
-      if (settings.bg !== 'custom') settings.bgImg = '';
       saveSettings();
       applyBackground();
       toast(settings.bg === 'default' ? 'Background: Cockpit Blue (Default)' : `Background: ${btn.textContent.trim()}`);
@@ -1246,15 +1304,21 @@
       $('bgFile').value = '';
       if (!f) return;
       try {
+        ensureCustomBgsMigrated();
+        if (settings.customBgs.length >= MAX_CUSTOM_BGS) {
+          toast(`Max ${MAX_CUSTOM_BGS} saved photos — remove one with × first`, 3000);
+          return;
+        }
         toast('Processing background image...');
         const dataUrl = await compressBgImage(f);
-        cachedCustomBg = dataUrl;
-        try { await idb.set('__customBg', dataUrl); } catch {}
-        settings.bg = 'custom';
-        settings.bgImg = dataUrl;
+        const id = 'bg_' + uid();
+        const baseName = (f.name || '').replace(/\.[^.]+$/, '').replace(/[^A-Za-z0-9 ]+/g, ' ').trim().toUpperCase().slice(0, 10) || `PHOTO ${settings.customBgs.length + 1}`;
+        settings.customBgs.push({ id, name: baseName, dataUrl });
+        settings.bg = 'custom:' + id;
+        settings.bgImg = '';
         saveSettings();
-        await applyBackground();
-        toast('Custom background applied & synced');
+        applyBackground();
+        toast('Photo saved & synced');
       } catch (err) {
         toast(err.message || 'Could not load image');
       }

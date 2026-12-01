@@ -341,12 +341,20 @@ body.bg-custom .tile-name { text-shadow: 0 1px 4px rgba(0,0,0,0.95), 0 0 8px rgb
 
 .bg-swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-top: 4px; }
 .bg-swatch {
+  position: relative;
   display: flex; flex-direction: column; align-items: center; gap: 5px;
   padding: 6px; border-radius: 8px; border: 1.5px solid var(--line);
   background: var(--bg); color: var(--dim); font-size: 10px; letter-spacing: 1px;
 }
 .bg-swatch.active { border-color: var(--cyan); color: var(--cyan); box-shadow: 0 0 0 1px var(--cyan); }
-.bg-swatch-chip { width: 100%; height: 28px; border-radius: 5px; border: 1px solid rgba(255,255,255,0.12); }
+.bg-swatch-chip { width: 100%; height: 28px; border-radius: 5px; border: 1px solid rgba(255,255,255,0.12); background-size: cover; background-position: center; }
+.bg-swatch-del {
+  position: absolute; top: -6px; right: -6px;
+  width: 20px; height: 20px; border-radius: 50%;
+  border: 1px solid var(--red); background: var(--bg2); color: var(--red);
+  font-size: 12px; line-height: 1; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+}
 
 /* ================= TOAST & DIMMER ================= */
 .toast {
