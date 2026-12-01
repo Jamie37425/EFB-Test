@@ -68,6 +68,11 @@ jobs:
         run: |
           powershell -ExecutionPolicy Bypass -File android\build.ps1
 
+      - name: Build version-free EFB-Test.zip
+        shell: pwsh
+        run: |
+          powershell -ExecutionPolicy Bypass -File tools\make-release-zip.ps1 -FolderName EFB-Test
+
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
@@ -75,6 +80,7 @@ jobs:
           prerelease: ${{ contains(github.ref_name, '-') }}
           generate_release_notes: true
           files: |
+            dist/EFB-Test.zip
             dist/ota-manifest.json
             dist/efb-web-bundle.zip
             EFB-Test.apk

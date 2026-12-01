@@ -57,7 +57,7 @@ The PC server (`Start-EFB.bat` / `Virtual-EFB.exe`) does **not** need to run con
 
 ### Step 1: Set Up the PC Sync Server (For Checklists)
 1. Download this project onto your simulator PC:
-   * Click the green **Code** button at the top of the repository and select **[Download ZIP](../../archive/refs/heads/main.zip)** (or download the **Source code (zip)** from the [Releases](../../releases) tab).
+   * Download **[EFB-Test.zip](../../releases/latest/download/EFB-Test.zip)** from the [Releases](../../releases) tab (extracts to a clean `EFB-Test/` folder with no version number).
 2. Extract the `.zip` archive anywhere on your PC (e.g., `C:\Virtual-EFB` or in your Documents folder).
 3. Drop your aircraft `.pdf` checklist files directly into the extracted `checklists/` folder (they are indexed automatically).
 4. Double-click **`Start-EFB.bat`** (or **`Virtual-EFB.exe`**):
