@@ -8,7 +8,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '2.4.2';
+  const VERSION = '2.4.3';
   const NATIVE = !!window.EFBNative;   // true when running inside the EFB Android app
   const DEFAULT_OTA_URL = 'https://github.com/Jamie37425/EFB-Test/releases/latest/download';
   const DEFAULT_STAMP = 1794585000000;
@@ -25,7 +25,7 @@
 
   const DEFAULT_APPS = [{"id":"chk","name":"Checklists","type":"url","url":"apps/checklist.html","icon":"☑","color":"#16a34a","mode":"embed"},{"id":"notes","name":"Notes","type":"url","url":"apps/notes.html","icon":"📝","color":"#ffb300","mode":"embed"},{"id":"calc","name":"Wind & Conv","type":"url","url":"apps/calc.html","icon":"🧭","color":"#0a9fd6","mode":"embed"},{"id":"windy","name":"Windy","type":"url","url":"apps/windy.html","icon":"🌀","color":"#7c3aed","mode":"embed","embedOk":true}];
 
-  const DEFAULT_SETTINGS = {"simbriefId":"","callsign":"","dim":0,"wake":true,"seconds":false,"dismissedBuiltins":[]};
+  const DEFAULT_SETTINGS = {"simbriefId":"","callsign":"","dim":0,"iconSize":60,"wake":true,"seconds":false,"dismissedBuiltins":[]};
 
   /* ---------------- tiny IndexedDB key/value store (for HTML files) ---------------- */
   const idb = (() => {
@@ -732,6 +732,8 @@
     $('sSimbriefId').value = settings.simbriefId || '';
     $('simbriefStatus').textContent = settings.callsign ? `Active Callsign: ${settings.callsign}` : '';
     $('sDim').value = settings.dim;
+    if ($('sIconSize')) $('sIconSize').value = Math.min(108, Math.max(44, +(settings.iconSize || 60)));
+    if ($('sIconSizeVal')) $('sIconSizeVal').textContent = Math.min(108, Math.max(44, +(settings.iconSize || 60))) + 'px';
     $('sWake').checked = settings.wake;
     $('sSeconds').checked = settings.seconds;
     $('sWake').disabled = !NATIVE && !('wakeLock' in navigator);
@@ -1150,6 +1152,7 @@
     if (settings.simbriefId) fetchSimbriefCallsign(false);
   });
   $('sDim').addEventListener('input', () => { settings.dim = +$('sDim').value; saveSettings(); applySettings(); });
+  if ($('sIconSize')) $('sIconSize').addEventListener('input', () => { settings.iconSize = +$('sIconSize').value; saveSettings(); applySettings(); });
   $('sWake').addEventListener('change', () => { settings.wake = $('sWake').checked; saveSettings(); applyWake(); });
   $('sSeconds').addEventListener('change', () => { settings.seconds = $('sSeconds').checked; saveSettings(); tick(); });
 
@@ -1157,6 +1160,10 @@
     if ($('sSimbriefId')) $('sSimbriefId').value = settings.simbriefId || '';
     $('sbCallsign').textContent = settings.callsign || '';
     $('dimmer').style.opacity = settings.dim / 100;
+    const iconSz = Math.min(108, Math.max(44, +(settings.iconSize || 60)));
+    document.documentElement.style.setProperty('--icon-size', iconSz + 'px');
+    if ($('sIconSize')) $('sIconSize').value = iconSz;
+    if ($('sIconSizeVal')) $('sIconSizeVal').textContent = iconSz + 'px';
   }
 
   // export / import / reset
