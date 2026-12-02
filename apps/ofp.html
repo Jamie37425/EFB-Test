@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
-<title>SimBrief Flight Plan & Loadsheet</title>
+<title>SimBrief Flight Plan (PDF)</title>
 <link href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&family=B612+Mono:wght@400;700&display=swap" rel="stylesheet" />
 <style>
   :root {
@@ -13,408 +13,452 @@
     --font: "B612", system-ui, sans-serif; --mono: "B612 Mono", monospace;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); overflow: hidden; user-select: none; }
   [hidden] { display: none !important; }
   button { font-family: inherit; cursor: pointer; }
 
+  .layout { display: flex; flex-direction: column; height: 100%; }
+
   .top-bar {
-    position: sticky; top: 0; z-index: 10;
-    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
-    padding: 8px 14px; background: var(--bg2); border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; gap: 6px;
+    min-height: 40px; padding: 4px 8px; background: var(--bg2); border-bottom: 1px solid var(--line);
+    overflow-x: auto; scrollbar-width: none; flex: 0 0 auto;
   }
-  .hdr-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .badge {
-    background: var(--cyan); color: var(--bg); font-size: 10px; font-weight: 700;
-    letter-spacing: 1.5px; padding: 3px 8px; border-radius: 4px;
-  }
-  .hdr-title { font-family: var(--mono); font-size: 15px; font-weight: 700; color: var(--green); letter-spacing: 1px; }
-  .hdr-sub { font-family: var(--mono); font-size: 11px; color: var(--dim); letter-spacing: 0.8px; }
-  .hdr-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .top-bar::-webkit-scrollbar { display: none; }
 
-  .btn {
-    height: 32px; padding: 0 12px; border-radius: 6px;
-    background: var(--panel); color: var(--cyan); border: 1px solid var(--cyan);
-    font-size: 11px; font-weight: 700; letter-spacing: 1.5px;
-    display: inline-flex; align-items: center; gap: 6px;
+  .route-pill {
+    font-family: var(--mono); font-size: 12px; font-weight: 700; color: var(--green);
+    background: var(--panel); border: 1px solid rgba(45, 255, 110, 0.35);
+    border-radius: 5px; padding: 0 9px; height: 28px;
+    display: inline-flex; align-items: center; white-space: nowrap; flex: 0 0 auto;
   }
-  .btn:active { background: var(--panel2); }
-  .btn:disabled { opacity: 0.5; pointer-events: none; }
-  .btn-amber { color: var(--amber); border-color: var(--amber); }
-  .btn-ghost { color: var(--dim); border-color: var(--line); }
+  .spacer { flex: 1; min-width: 4px; }
+  .bar-sep { width: 1px; height: 22px; background: var(--line); flex: 0 0 auto; }
 
-  .wrap { padding: 14px; display: flex; flex-direction: column; gap: 14px; max-width: 1280px; margin: 0 auto; }
-
-  .empty-card {
-    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
-    padding: 32px 20px; text-align: center; max-width: 520px; margin: 40px auto;
+  .tb-btn {
+    min-width: 28px; height: 28px; padding: 0 8px; border-radius: 5px;
+    background: var(--panel); color: var(--cyan); border: 1px solid var(--line); font-size: 11px;
+    font-weight: 700; letter-spacing: 1px;
+    display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; white-space: nowrap;
   }
-  .empty-card h2 { margin: 0 0 8px; font-size: 16px; letter-spacing: 3px; color: var(--cyan); }
-  .empty-card p { margin: 0 0 16px; font-size: 13px; color: var(--dim); line-height: 1.5; }
-  .id-row { display: flex; gap: 8px; justify-content: center; max-width: 340px; margin: 0 auto; }
+  .tb-btn:disabled { opacity: 0.35; pointer-events: none; }
+  .tb-btn.on { border-color: var(--amber); color: var(--amber); background: var(--panel2); }
+
+  .btn-fetch {
+    height: 28px; padding: 0 11px; border-radius: 6px;
+    background: var(--panel); color: var(--amber); border: 1px solid var(--amber);
+    font-size: 11px; font-weight: 700; letter-spacing: 1.2px;
+    display: inline-flex; align-items: center; white-space: nowrap; flex: 0 0 auto;
+  }
+  .btn-fetch:disabled { opacity: 0.5; pointer-events: none; }
+
+  .page-jump {
+    display: inline-flex; align-items: center; gap: 3px; font-family: var(--mono); font-size: 12px; color: var(--dim); flex: 0 0 auto;
+  }
+  .page-jump input {
+    width: 38px; height: 26px; border-radius: 4px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--green); font-family: var(--mono); font-size: 12px;
+    text-align: center; padding: 0;
+  }
+
+  .canvas-scroll {
+    flex: 1; overflow: auto; padding: 10px; display: flex; flex-direction: column;
+    align-items: center; gap: 12px; background: #070e19; -webkit-overflow-scrolling: touch;
+  }
+  .page-wrap {
+    position: relative; background: #fff; box-shadow: 0 8px 28px rgba(0,0,0,.65);
+    border-radius: 4px; overflow: hidden; flex: 0 0 auto;
+  }
+  .page-wrap canvas { display: block; }
+  .page-wrap canvas.mark-canvas {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    pointer-events: none; touch-action: none;
+  }
+  .canvas-scroll.marking .page-wrap canvas.mark-canvas {
+    pointer-events: auto; cursor: crosshair;
+  }
+  .canvas-scroll.night .page-wrap { background: #0d131d; }
+  .canvas-scroll.night .page-wrap canvas.pdf-canvas {
+    filter: invert(0.92) hue-rotate(180deg) contrast(1.05);
+  }
+
+  .empty-state {
+    margin: auto; text-align: center; max-width: 440px; padding: 26px 20px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px; color: var(--dim);
+  }
+  .empty-state h2 { color: var(--cyan); letter-spacing: 3px; font-size: 16px; margin: 0 0 8px; }
+  .empty-state p { font-size: 13px; line-height: 1.5; margin: 0 0 16px; }
+  .id-row { display: flex; gap: 8px; justify-content: center; }
   .id-row input {
-    flex: 1; height: 38px; padding: 0 12px; border-radius: 7px;
+    flex: 1; max-width: 200px; height: 36px; padding: 0 10px; border-radius: 6px;
     background: var(--bg); color: var(--cyan); border: 1px solid var(--line);
-    font-family: var(--mono); font-size: 15px;
+    font-family: var(--mono); font-size: 14px;
   }
-
-  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
-  .card {
-    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
-    padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;
-  }
-  .card h3 { margin: 0; font-size: 12px; letter-spacing: 2.5px; color: var(--dim); font-weight: 700; }
-  .card h3::before { content: "■ "; color: var(--cyan); }
-
-  .kv-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px 12px; }
-  .kv {
-    background: var(--bg); border: 1px solid rgba(31, 61, 99, 0.7); border-radius: 8px;
-    padding: 8px 10px; display: flex; flex-direction: column; gap: 3px;
-  }
-  .kv .k { font-size: 9px; letter-spacing: 1.5px; color: var(--dim); text-transform: uppercase; }
-  .kv .v { font-family: var(--mono); font-size: 17px; font-weight: 700; color: var(--cyan); }
-  .kv .v.green { color: var(--green); }
-  .kv .v.amber { color: var(--amber); }
-  .kv .sub { font-family: var(--mono); font-size: 10px; color: var(--dim); }
-
-  .tbl { display: flex; flex-direction: column; gap: 6px; }
-  .trow {
-    display: flex; justify-content: space-between; align-items: baseline;
-    font-family: var(--mono); font-size: 13px; border-bottom: 1px solid rgba(31, 61, 99, 0.55);
-    padding-bottom: 5px;
-  }
-  .trow:last-child { border-bottom: 0; padding-bottom: 0; }
-  .trow .tk { font-family: var(--font); font-size: 11px; letter-spacing: 1.2px; color: var(--dim); }
-  .trow .tv { font-weight: 700; color: var(--text); font-size: 15px; }
-  .trow.hi .tv { color: var(--green); font-size: 17px; }
-  .trow.warn .tv { color: var(--amber); }
-
-  .route-box {
-    background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
-    padding: 10px 12px; font-family: var(--mono); font-size: 13px; color: var(--green);
-    line-height: 1.5; word-break: break-word; user-select: text; -webkit-user-select: text;
-  }
-  .wx-list { display: flex; flex-direction: column; gap: 6px; }
-  .wx-item {
-    background: var(--bg); border: 1px solid rgba(31, 61, 99, 0.6); border-radius: 7px;
-    padding: 7px 10px; font-family: var(--mono); font-size: 11px; color: var(--cyan); line-height: 1.4;
-  }
-  .wx-item b { color: var(--amber); margin-right: 6px; }
-
-  .raw-plan {
-    background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
-    padding: 12px; font-family: var(--mono); font-size: 11px; color: var(--text);
-    overflow-x: auto; max-height: 520px; overflow-y: auto; line-height: 1.4;
-    white-space: pre-wrap; user-select: text; -webkit-user-select: text;
-  }
-  .raw-plan img { max-width: 100%; height: auto; filter: invert(0.9) hue-rotate(180deg); }
 
   .toast {
-    position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
+    position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%);
     background: var(--panel2); color: var(--green); border: 1px solid var(--green);
     padding: 8px 16px; border-radius: 8px; font-size: 12px; letter-spacing: 1px; z-index: 50;
   }
-
-  @media (max-width: 960px) { .grid3 { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
+<div class="layout">
   <header class="top-bar">
-    <div class="hdr-left">
-      <span class="badge">SIMBRIEF OFP</span>
-      <span class="hdr-title" id="hdrRoute">NO ACTIVE OFP</span>
-      <span class="hdr-sub" id="hdrMeta"></span>
-    </div>
-    <div class="hdr-actions">
-      <button type="button" class="btn btn-ghost" id="btnOpenPdf" hidden>PDF OFP ↗</button>
-      <button type="button" class="btn btn-amber" id="btnRefresh">↻ REFRESH OFP</button>
-    </div>
+    <span class="route-pill" id="routePill">SIMBRIEF OFP</span>
+    <span class="spacer"></span>
+    <button class="tb-btn" id="btnPrev" title="Previous page">◀</button>
+    <span class="page-jump">
+      <input type="text" inputmode="numeric" id="inpPage" value="1" title="Jump to page" />
+      <span>/ <span id="lblTotal">-</span></span>
+    </span>
+    <button class="tb-btn" id="btnNext" title="Next page">▶</button>
+    <span class="bar-sep"></span>
+    <button class="tb-btn" id="btnZoomOut" title="Zoom out">−</button>
+    <button class="tb-btn on" id="btnFit" title="Fit width">FIT</button>
+    <button class="tb-btn" id="btnZoomIn" title="Zoom in">+</button>
+    <button class="tb-btn" id="btnNight" title="Night mode (invert PDF)">☾</button>
+    <span class="bar-sep"></span>
+    <button class="tb-btn" id="btnMark" title="Tap ✓ checkmarks or drag to highlight">✓ MARK</button>
+    <button class="tb-btn" id="btnClearMarks" title="Clear all marks on this OFP">↺ CLEAR</button>
+    <button class="btn-fetch" id="btnFetch">↻ FETCH OFP</button>
   </header>
 
-  <div class="empty-card" id="emptyState" hidden>
-    <h2>LOAD SIMBRIEF FLIGHT PLAN</h2>
-    <p>Enter your SimBrief Pilot ID or Username (or set it once in EFB ⚙ Settings) to pull your active Operational Flight Plan, Loadsheet, Fuel, and Route.</p>
-    <div class="id-row">
-      <input type="text" id="inpSimbrief" maxlength="24" placeholder="Pilot ID or Username" />
-      <button type="button" class="btn btn-amber" id="btnLoadEmpty">FETCH OFP</button>
+  <div class="canvas-scroll" id="scrollArea">
+    <div class="empty-state" id="emptyState" hidden>
+      <h2>LOAD SIMBRIEF OFP PDF</h2>
+      <p>Enter your SimBrief Pilot ID or Username (or set it in EFB ⚙ Settings) to download and cache your full SimBrief Operational Flight Plan PDF.</p>
+      <div class="id-row">
+        <input type="text" id="inpSimbrief" maxlength="24" placeholder="Pilot ID / Username" />
+        <button type="button" class="btn-fetch" style="height:36px;" id="btnEmptyFetch">FETCH OFP</button>
+      </div>
     </div>
   </div>
+</div>
 
-  <main class="wrap" id="mainWrap" hidden>
-    <div class="grid3">
-      <!-- FMS INIT & SCHEDULE -->
-      <section class="card">
-        <h3>FMS INIT & SCHEDULE</h3>
-        <div class="kv-grid">
-          <div class="kv"><span class="k">COST INDEX</span><span class="v amber" id="vCi">—</span><span class="sub" id="vCruiseProf"></span></div>
-          <div class="kv"><span class="k">INIT CRUISE</span><span class="v green" id="vFl">—</span><span class="sub" id="vTropo"></span></div>
-          <div class="kv"><span class="k">DISTANCE / ETE</span><span class="v" id="vDist">—</span><span class="sub" id="vEte"></span></div>
-          <div class="kv"><span class="k">AVG WIND / ISA</span><span class="v" id="vWind">—</span><span class="sub" id="vIsa"></span></div>
-        </div>
-        <div class="tbl">
-          <div class="trow"><span class="tk">AIRCRAFT</span><span class="tv" id="vAcft">—</span></div>
-          <div class="trow"><span class="tk">DEP / ARR RWY</span><span class="tv" id="vRwys">—</span></div>
-          <div class="trow"><span class="tk">ALTERNATE</span><span class="tv" id="vAltn">—</span></div>
-          <div class="trow"><span class="tk">SCHED OUT / OFF</span><span class="tv" id="vOutOff">—</span></div>
-          <div class="trow"><span class="tk">SCHED ON / IN</span><span class="tv" id="vOnIn">—</span></div>
-        </div>
-      </section>
+<div class="toast" id="toast" hidden></div>
 
-      <!-- WEIGHTS LOADSHEET -->
-      <section class="card">
-        <h3>WEIGHTS (<span id="uWgt">KG</span>)</h3>
-        <div class="kv-grid">
-          <div class="kv"><span class="k">EST ZFW</span><span class="v green" id="vZfw">—</span><span class="sub" id="vMaxZfw"></span></div>
-          <div class="kv"><span class="k">EST TOW</span><span class="v amber" id="vTow">—</span><span class="sub" id="vMaxTow"></span></div>
-          <div class="kv"><span class="k">EST LDW</span><span class="v" id="vLdw">—</span><span class="sub" id="vMaxLdw"></span></div>
-          <div class="kv"><span class="k">PAX / CARGO</span><span class="v" id="vPax">—</span><span class="sub" id="vCargo"></span></div>
-        </div>
-        <div class="tbl">
-          <div class="trow"><span class="tk">OPERATING EMPTY (OEW)</span><span class="tv" id="vOew">—</span></div>
-          <div class="trow"><span class="tk">PAYLOAD</span><span class="tv" id="vPayload">—</span></div>
-          <div class="trow"><span class="tk">AIRAC CYCLE</span><span class="tv" id="vAirac">—</span></div>
-        </div>
-      </section>
-
-      <!-- FUEL PLAN -->
-      <section class="card">
-        <h3>FUEL PLAN (<span id="uFuel">KG</span>)</h3>
-        <div class="tbl">
-          <div class="trow hi"><span class="tk">BLOCK FUEL (RAMP)</span><span class="tv" id="fBlock">—</span></div>
-          <div class="trow warn"><span class="tk">MIN TAKEOFF FUEL</span><span class="tv" id="fMinTo">—</span></div>
-          <div class="trow"><span class="tk">TRIP (ENROUTE)</span><span class="tv" id="fTrip">—</span></div>
-          <div class="trow"><span class="tk">CONTINGENCY</span><span class="tv" id="fCont">—</span></div>
-          <div class="trow"><span class="tk">ALTERNATE</span><span class="tv" id="fAltn">—</span></div>
-          <div class="trow"><span class="tk">FINAL RESERVE</span><span class="tv" id="fFinRes">—</span></div>
-          <div class="trow"><span class="tk">EXTRA FUEL</span><span class="tv" id="fExtra">—</span></div>
-          <div class="trow"><span class="tk">TAXI FUEL</span><span class="tv" id="fTaxi">—</span></div>
-        </div>
-      </section>
-    </div>
-
-    <!-- ATC ROUTE & AIRPORT WEATHER -->
-    <section class="card">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-        <h3>ATC ROUTE & AIRPORT WEATHER</h3>
-        <button type="button" class="btn btn-ghost" id="btnCopyRoute" style="height:26px;font-size:10px;">COPY ROUTE</button>
-      </div>
-      <div class="route-box" id="vRoute">—</div>
-      <div class="wx-list" id="vWxList"></div>
-    </section>
-
-    <!-- EXPANDABLE FULL BRIEFING -->
-    <section class="card">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-        <h3>OPERATIONAL FLIGHT PLAN (TEXT BRIEFING)</h3>
-        <button type="button" class="btn btn-ghost" id="btnToggleBrief" style="height:26px;font-size:10px;">SHOW FULL BRIEFING</button>
-      </div>
-      <div class="raw-plan" id="vRawPlan" hidden></div>
-    </section>
-  </main>
-
-  <div class="toast" id="toast" hidden></div>
-
+<script src="../vendor/pdfjs/pdf.min.js"></script>
 <script>
 (() => {
   'use strict';
-  const LS_OFP_CACHE = 'efb.simbrief.ofpCache.v1';
+  pdfjsLib.GlobalWorkerOptions.workerSrc = '../vendor/pdfjs/pdf.worker.min.js';
+
+  const LS_UI = 'efb.ofppdf.ui.v1';
+  const LS_MARKS = 'efb.ofppdf.marks.v1';
   const $ = (id) => document.getElementById(id);
+
+  let ui = Object.assign({ night: false, scale: 'fit' }, JSON.parse(localStorage.getItem(LS_UI) || '{}'));
+  let marks = {};
+  try { marks = JSON.parse(localStorage.getItem(LS_MARKS) || '{}'); } catch {}
+  const saveUi = () => { try { localStorage.setItem(LS_UI, JSON.stringify(ui)); } catch {} };
+  const saveMarks = () => { try { localStorage.setItem(LS_MARKS, JSON.stringify(marks)); } catch {} };
 
   let toastTm;
   function toast(msg) {
     const t = $('toast');
-    t.textContent = msg;
-    t.hidden = false;
+    t.textContent = msg; t.hidden = false;
     clearTimeout(toastTm);
-    toastTm = setTimeout(() => { t.hidden = true; }, 2200);
+    toastTm = setTimeout(() => { t.hidden = true; }, 2400);
   }
+
+  /* -------- IndexedDB cache for offline OFP PDF -------- */
+  const idb = (() => {
+    let dbp;
+    const open = () => dbp || (dbp = new Promise((res, rej) => {
+      const r = indexedDB.open('efb_ofp_pdf_v1', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('store');
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    }));
+    const tx = async (mode, fn) => {
+      const db = await open();
+      return new Promise((res, rej) => {
+        const t = db.transaction('store', mode);
+        const req = fn(t.objectStore('store'));
+        t.oncomplete = () => res(req ? req.result : undefined);
+        t.onerror = t.onabort = () => rej(t.error);
+      });
+    };
+    return {
+      get: (k) => tx('readonly', (s) => s.get(k)),
+      set: (k, v) => tx('readwrite', (s) => s.put(v, k)),
+    };
+  })();
 
   function getSimbriefId() {
     try {
       if (window.parent && window.parent.localStorage) {
         const ps = JSON.parse(window.parent.localStorage.getItem('efb.settings.v1') || '{}');
-        if (ps.simbriefId && ps.simbriefId.trim()) return ps.simbriefId.trim();
+        if (ps.simbriefId && String(ps.simbriefId).trim()) return String(ps.simbriefId).trim();
       }
     } catch {}
     try {
       const ls = JSON.parse(localStorage.getItem('efb.settings.v1') || '{}');
-      if (ls.simbriefId && ls.simbriefId.trim()) return ls.simbriefId.trim();
+      if (ls.simbriefId && String(ls.simbriefId).trim()) return String(ls.simbriefId).trim();
     } catch {}
     return '';
   }
 
-  function saveSimbriefId(id) {
+  function setSimbriefId(id) {
     try {
       if (window.parent && window.parent.localStorage) {
-        const s = JSON.parse(window.parent.localStorage.getItem('efb.settings.v1') || '{}');
-        s.simbriefId = id;
-        window.parent.localStorage.setItem('efb.settings.v1', JSON.stringify(s));
+        const ps = JSON.parse(window.parent.localStorage.getItem('efb.settings.v1') || '{}');
+        ps.simbriefId = id;
+        window.parent.localStorage.setItem('efb.settings.v1', JSON.stringify(ps));
       }
-      const s = JSON.parse(localStorage.getItem('efb.settings.v1') || '{}');
-      s.simbriefId = id;
-      localStorage.setItem('efb.settings.v1', JSON.stringify(s));
+      const ls = JSON.parse(localStorage.getItem('efb.settings.v1') || '{}');
+      ls.simbriefId = id;
+      localStorage.setItem('efb.settings.v1', JSON.stringify(ls));
     } catch {}
   }
 
-  const sStr = (v) => (typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '');
-  const fmtNum = (v) => {
-    const n = parseInt(sStr(v), 10);
-    return isNaN(n) ? '—' : n.toLocaleString('en-US');
-  };
-  const fmtHm = (secStr) => {
-    const s = parseInt(sStr(secStr), 10);
-    if (isNaN(s) || s <= 0) return '—';
-    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
-    return `${String(h).padStart(2, '0')}h ${String(m).padStart(2, '0')}m`;
-  };
-  const fmtZulu = (unixStr) => {
-    const ts = parseInt(sStr(unixStr), 10);
-    if (isNaN(ts) || ts <= 0) return '—';
-    const d = new Date(ts * 1000);
-    return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}Z`;
-  };
+  let pdfDoc = null;
+  let currentPdfKey = '';
+  let currentScale = 1.3;
+  let renderToken = 0;
+  let pageObserver = null;
+  let markMode = false;
 
-  let currentPdfUrl = '';
-  let currentRoute = '';
-
-  function renderOfp(data) {
-    if (!data || !data.general) {
-      $('mainWrap').hidden = true;
-      $('emptyState').hidden = false;
-      $('inpSimbrief').value = getSimbriefId();
-      return;
-    }
-    $('emptyState').hidden = true;
-    $('mainWrap').hidden = false;
-
-    const g = data.general || {};
-    const o = data.origin || {};
-    const d = data.destination || {};
-    const altn = Array.isArray(data.alternate) ? data.alternate[0] : (data.alternate || {});
-    const w = data.weights || {};
-    const f = data.fuel || {};
-    const t = data.times || {};
-    const a = data.aircraft || {};
-    const p = data.params || {};
-
-    const cs = (sStr(data?.atc?.callsign) || (sStr(g.icao_airline) + sStr(g.flight_number)) || sStr(a.reg) || 'FLIGHT').toUpperCase();
-    const orig = sStr(o.icao_code).toUpperCase();
-    const dest = sStr(d.icao_code).toUpperCase();
-    const origRwy = sStr(o.plan_rwy).toUpperCase();
-    const destRwy = sStr(d.plan_rwy).toUpperCase();
-    const units = (sStr(p.units) || 'kgs').toUpperCase().startsWith('LB') ? 'LBS' : 'KG';
-
-    $('hdrRoute').textContent = `${cs} · ${orig || '----'} → ${dest || '----'}`;
-    $('hdrMeta').textContent = [sStr(a.icaocode), sStr(a.reg), p.time_generated ? 'GEN ' + fmtZulu(p.time_generated) : ''].filter(Boolean).join(' · ');
-    $('uWgt').textContent = units;
-    $('uFuel').textContent = units;
-
-    $('vCi').textContent = sStr(g.costindex) || '—';
-    $('vCruiseProf').textContent = sStr(g.cruise_profile) || '';
-    const altFt = parseInt(sStr(g.initial_altitude), 10);
-    $('vFl').textContent = !isNaN(altFt) ? (altFt >= 10000 ? 'FL' + Math.round(altFt / 100) : altFt + ' FT') : '—';
-    $('vTropo').textContent = sStr(g.avg_tropopause) ? `TROPO ${fmtNum(g.avg_tropopause)} FT` : '';
-    $('vDist').textContent = sStr(g.route_distance) ? `${fmtNum(g.route_distance)} NM` : '—';
-    $('vEte').textContent = `ETE ${fmtHm(t.est_time_enroute)}`;
-
-    const wc = parseInt(sStr(g.avg_wind_comp), 10);
-    $('vWind').textContent = !isNaN(wc) ? (wc >= 0 ? `TL +${wc} KT` : `HD ${wc} KT`) : (sStr(g.avg_wind_dir) ? `${sStr(g.avg_wind_dir)}/${sStr(g.avg_wind_spd)}` : '—');
-    const isa = parseInt(sStr(g.avg_temp_dev), 10);
-    $('vIsa').textContent = !isNaN(isa) ? `ISA ${isa >= 0 ? '+' + isa : isa}°C` : '';
-
-    $('vAcft').textContent = [sStr(a.icaocode), sStr(a.name), sStr(a.reg)].filter(Boolean).join(' · ') || '—';
-    $('vRwys').textContent = `${orig}${origRwy ? '/' + origRwy : ''} → ${dest}${destRwy ? '/' + destRwy : ''}`;
-    $('vAltn').textContent = sStr(altn?.icao_code) ? `${sStr(altn.icao_code).toUpperCase()}${sStr(altn.plan_rwy) ? '/' + sStr(altn.plan_rwy).toUpperCase() : ''}` : 'NONE';
-    $('vOutOff').textContent = `${fmtZulu(t.sched_out || t.est_out)} / ${fmtZulu(t.sched_off || t.est_off)}`;
-    $('vOnIn').textContent = `${fmtZulu(t.sched_on || t.est_on)} / ${fmtZulu(t.sched_in || t.est_in)}`;
-
-    $('vZfw').textContent = fmtNum(w.est_zfw);
-    $('vMaxZfw').textContent = sStr(w.max_zfw) ? `MAX ${fmtNum(w.max_zfw)}` : '';
-    $('vTow').textContent = fmtNum(w.est_tow);
-    $('vMaxTow').textContent = sStr(w.max_tow) ? `MAX ${fmtNum(w.max_tow)}` : '';
-    $('vLdw').textContent = fmtNum(w.est_ldw);
-    $('vMaxLdw').textContent = sStr(w.max_ldw) ? `MAX ${fmtNum(w.max_ldw)}` : '';
-    $('vPax').textContent = sStr(w.pax_count) ? `${sStr(w.pax_count)} PAX` : '—';
-    $('vCargo').textContent = sStr(w.cargo) ? `CARGO ${fmtNum(w.cargo)} ${units}` : '';
-    $('vOew').textContent = fmtNum(w.oew);
-    $('vPayload').textContent = fmtNum(w.payload);
-    $('vAirac').textContent = sStr(p.airac) || '—';
-
-    $('fBlock').textContent = fmtNum(f.plan_ramp);
-    $('fMinTo').textContent = fmtNum(f.min_takeoff);
-    $('fTrip').textContent = fmtNum(f.enroute_burn);
-    $('fCont').textContent = fmtNum(f.contingency);
-    $('fAltn').textContent = fmtNum(f.alternate_burn);
-    $('fFinRes').textContent = fmtNum(f.reserve);
-    $('fExtra').textContent = fmtNum(f.extra);
-    $('fTaxi').textContent = fmtNum(f.taxi);
-
-    currentRoute = sStr(g.route) || '—';
-    $('vRoute').textContent = `${orig}${origRwy ? '/' + origRwy : ''}  ${currentRoute}  ${dest}${destRwy ? '/' + destRwy : ''}`;
-
-    const wxWrap = $('vWxList');
-    wxWrap.textContent = '';
-    [
-      ['DEP ' + orig, sStr(o.metar)],
-      ['ARR ' + dest, sStr(d.metar)],
-      [sStr(altn?.icao_code) ? 'ALTN ' + sStr(altn.icao_code).toUpperCase() : '', sStr(altn?.metar)],
-    ].forEach(([lbl, met]) => {
-      if (!lbl || !met) return;
-      const div = document.createElement('div');
-      div.className = 'wx-item';
-      const b = document.createElement('b');
-      b.textContent = lbl;
-      div.append(b, document.createTextNode(met));
-      wxWrap.appendChild(div);
-    });
-
-    const dir = sStr(data?.files?.directory);
-    const pdfLink = sStr(data?.files?.pdf?.link);
-    currentPdfUrl = dir && pdfLink ? dir + pdfLink : '';
-    $('btnOpenPdf').hidden = !currentPdfUrl;
-
-    const planHtml = sStr(data?.text?.plan_html);
-    $('vRawPlan').innerHTML = planHtml || 'Full text briefing not included in this OFP.';
+  function applyToolbarState() {
+    $('scrollArea').classList.toggle('night', !!ui.night);
+    $('btnNight').classList.toggle('on', !!ui.night);
+    $('btnFit').classList.toggle('on', ui.scale === 'fit');
+    $('btnMark').classList.toggle('on', markMode);
+    $('scrollArea').classList.toggle('marking', markMode);
   }
 
-  async function fetchOfp(overrideId = '') {
-    let id = (overrideId || getSimbriefId()).trim();
+  function clearViewerPages() {
+    if (pageObserver) { pageObserver.disconnect(); pageObserver = null; }
+    [...$('scrollArea').querySelectorAll('.page-wrap')].forEach((el) => el.remove());
+  }
+
+  /* -------- Checkmark & Highlighter Overlay -------- */
+  function pageMarkList(pageNum) {
+    if (!currentPdfKey) return [];
+    if (!marks[currentPdfKey]) marks[currentPdfKey] = {};
+    if (!Array.isArray(marks[currentPdfKey][pageNum])) marks[currentPdfKey][pageNum] = [];
+    return marks[currentPdfKey][pageNum];
+  }
+
+  function drawPageMarks(mc, pageNum) {
+    const ctx = mc.getContext('2d');
+    const w = mc.width, h = mc.height;
+    ctx.clearRect(0, 0, w, h);
+    pageMarkList(pageNum).forEach((m) => {
+      if (m.type === 'check') {
+        const cx = m.x * w, cy = m.y * h;
+        const r = Math.max(12, Math.round(w * 0.015));
+        ctx.save();
+        ctx.fillStyle = 'rgba(10, 32, 22, 0.88)';
+        ctx.strokeStyle = '#2dff6e';
+        ctx.lineWidth = Math.max(2, r * 0.16);
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(cx - r * 0.45, cy + r * 0.02);
+        ctx.lineTo(cx - r * 0.1, cy + r * 0.38);
+        ctx.lineTo(cx + r * 0.48, cy - r * 0.35);
+        ctx.strokeStyle = '#2dff6e';
+        ctx.lineWidth = Math.max(2.5, r * 0.22);
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.stroke();
+        ctx.restore();
+      } else if (m.type === 'hi' && Array.isArray(m.pts) && m.pts.length > 1) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 179, 0, 0.34)';
+        ctx.lineWidth = Math.max(14, Math.round(w * 0.02));
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.beginPath();
+        m.pts.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px * w, py * h) : ctx.lineTo(px * w, py * h)));
+        ctx.stroke();
+        ctx.restore();
+      }
+    });
+  }
+
+  function attachMarkHandlers(mc, pageNum) {
+    let down = false, dragged = false, pts = [], sx = 0, sy = 0;
+    const norm = (e) => {
+      const r = mc.getBoundingClientRect();
+      return [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))];
+    };
+    mc.addEventListener('pointerdown', (e) => {
+      if (!markMode) return;
+      e.preventDefault();
+      down = true; dragged = false; sx = e.clientX; sy = e.clientY;
+      pts = [norm(e)];
+      mc.setPointerCapture(e.pointerId);
+    });
+    mc.addEventListener('pointermove', (e) => {
+      if (!down) return;
+      if (Math.hypot(e.clientX - sx, e.clientY - sy) > 10) dragged = true;
+      if (dragged) {
+        pts.push(norm(e));
+        drawPageMarks(mc, pageNum);
+        const ctx = mc.getContext('2d');
+        const w = mc.width, h = mc.height;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 179, 0, 0.34)';
+        ctx.lineWidth = Math.max(14, Math.round(w * 0.02));
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.beginPath();
+        pts.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px * w, py * h) : ctx.lineTo(px * w, py * h)));
+        ctx.stroke();
+        ctx.restore();
+      }
+    });
+    mc.addEventListener('pointerup', (e) => {
+      if (!down) return;
+      down = false;
+      const items = pageMarkList(pageNum);
+      if (dragged && pts.length > 1) {
+        const dy = Math.abs(pts[pts.length - 1][1] - pts[0][1]);
+        items.push({ type: 'hi', pts: dy < 0.018 ? [[pts[0][0], pts[0][1]], [pts[pts.length - 1][0], pts[0][1]]] : pts });
+      } else {
+        const [nx, ny] = norm(e);
+        const hit = items.findIndex((m) => m.type === 'check' && Math.hypot(m.x - nx, m.y - ny) < 0.032);
+        if (hit >= 0) items.splice(hit, 1);
+        else items.push({ type: 'check', x: nx, y: ny });
+      }
+      saveMarks();
+      drawPageMarks(mc, pageNum);
+    });
+    mc.addEventListener('pointercancel', () => { down = false; drawPageMarks(mc, pageNum); });
+  }
+
+  /* -------- Progressive PDF Page Rendering -------- */
+  async function buildPdfLayout(doc) {
+    const myRender = ++renderToken;
+    clearViewerPages();
+    const area = $('scrollArea');
+    const total = doc.numPages || 0;
+    $('lblTotal').textContent = String(total);
+    $('inpPage').value = '1';
+    if (!total) return;
+
+    const p1 = await doc.getPage(1);
+    if (myRender !== renderToken) return;
+    const unscaled = p1.getViewport({ scale: 1 });
+    const availW = Math.max(280, area.clientWidth - 28);
+    if (ui.scale === 'fit') {
+      currentScale = Math.min(2.5, availW / unscaled.width);
+    } else if (typeof ui.scale === 'number') {
+      currentScale = ui.scale;
+    }
+    const baseVp = p1.getViewport({ scale: currentScale });
+    const wPx = Math.floor(baseVp.width);
+    const hPx = Math.floor(baseVp.height);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    const renderPageWrap = async (wrap) => {
+      if (wrap.dataset.rendered || myRender !== renderToken) return;
+      wrap.dataset.rendered = '1';
+      const pNum = +wrap.dataset.page;
+      try {
+        const page = pNum === 1 ? p1 : await doc.getPage(pNum);
+        if (myRender !== renderToken) return;
+        const vp = page.getViewport({ scale: currentScale });
+        const pw = Math.floor(vp.width), ph = Math.floor(vp.height);
+        wrap.style.width = pw + 'px';
+        wrap.style.height = ph + 'px';
+
+        const c = document.createElement('canvas');
+        c.className = 'pdf-canvas';
+        c.width = Math.floor(pw * dpr);
+        c.height = Math.floor(ph * dpr);
+        c.style.width = pw + 'px';
+        c.style.height = ph + 'px';
+
+        const mc = document.createElement('canvas');
+        mc.className = 'mark-canvas';
+        mc.width = c.width;
+        mc.height = c.height;
+
+        wrap.append(c, mc);
+        attachMarkHandlers(mc, pNum);
+        drawPageMarks(mc, pNum);
+
+        await page.render({
+          canvasContext: c.getContext('2d'),
+          viewport: page.getViewport({ scale: currentScale * dpr }),
+        }).promise;
+      } catch {}
+    };
+
+    pageObserver = new IntersectionObserver((entries) => {
+      entries.forEach((en) => {
+        if (en.isIntersecting) renderPageWrap(en.target);
+      });
+    }, { root: area, rootMargin: '900px 0px' });
+
+    for (let p = 1; p <= total; p++) {
+      const wrap = document.createElement('div');
+      wrap.className = 'page-wrap';
+      wrap.dataset.page = p;
+      wrap.style.width = wPx + 'px';
+      wrap.style.height = hPx + 'px';
+      area.appendChild(wrap);
+      pageObserver.observe(wrap);
+    }
+    updateVisiblePage();
+  }
+
+  async function loadPdfBytes(bytes, meta) {
+    $('emptyState').hidden = true;
+    currentPdfKey = meta?.pdfUrl || 'ofp';
+    if (meta && (meta.callsign || meta.orig || meta.dest)) {
+      $('routePill').textContent = [meta.callsign, meta.orig && meta.dest ? `${meta.orig} → ${meta.dest}` : ''].filter(Boolean).join(' · ') || 'SIMBRIEF OFP';
+    }
+    if (pdfDoc) { try { pdfDoc.destroy(); } catch {} pdfDoc = null; }
+    const u8 = bytes instanceof Uint8Array ? bytes.slice(0) : new Uint8Array(bytes);
+    pdfDoc = await pdfjsLib.getDocument({ data: u8 }).promise;
+    await buildPdfLayout(pdfDoc);
+  }
+
+  async function fetchLatestOfp(overrideId = '', silentIfCached = false) {
+    const id = (overrideId || getSimbriefId()).trim();
     if (!id) {
-      renderOfp(null);
+      clearViewerPages();
+      $('emptyState').hidden = false;
+      $('inpSimbrief').value = '';
       return;
     }
-    saveSimbriefId(id);
-    const btn = $('btnRefresh');
+    setSimbriefId(id);
+    const btn = $('btnFetch');
     btn.disabled = true;
-    btn.textContent = 'LOADING...';
+    btn.textContent = 'FETCHING...';
 
     try {
       const param = /^\d+$/.test(id) ? `userid=${encodeURIComponent(id)}` : `username=${encodeURIComponent(id)}`;
-      const url = `https://www.simbrief.com/api/xml.fetcher.php?${param}&json=1&t=${Date.now()}`;
+      const jsonUrl = `https://www.simbrief.com/api/xml.fetcher.php?${param}&json=1&t=${Date.now()}`;
       let data = null;
-
       if (window.parent && window.parent.EFBNative && typeof window.parent.EFBNative.fetchUrl === 'function') {
-        try { data = JSON.parse(window.parent.EFBNative.fetchUrl(url)); } catch {}
+        try { data = JSON.parse(window.parent.EFBNative.fetchUrl(jsonUrl)); } catch {}
       }
       if (!data) {
-        const r = await fetch(url, { cache: 'no-store' });
+        const r = await fetch(jsonUrl, { cache: 'no-store' });
         if (r.ok) data = await r.json();
       }
       if (!data || data?.fetch?.status !== 'Success') {
         throw new Error(data?.fetch?.status || 'No active SimBrief OFP found');
       }
 
-      try { localStorage.setItem(LS_OFP_CACHE, JSON.stringify(data)); } catch {}
-      renderOfp(data);
+      const dir = String(data?.files?.directory || '').trim();
+      const pdfFile = String(data?.files?.pdf?.link || '').trim();
+      if (!dir || !pdfFile) throw new Error('SimBrief OFP has no PDF file link');
+      const pdfUrl = dir + pdfFile;
 
-      // Sync callsign & activeFlight with parent launcher & Wind/Conv app
       const g = data.general || {};
-      const cs = (sStr(data?.atc?.callsign) || (sStr(g.icao_airline) + sStr(g.flight_number)) || sStr(data?.aircraft?.reg)).toUpperCase();
-      const orig = sStr(data?.origin?.icao_code).toUpperCase();
-      const origRwy = sStr(data?.origin?.plan_rwy).toUpperCase();
-      const dest = sStr(data?.destination?.icao_code).toUpperCase();
-      const destRwy = sStr(data?.destination?.plan_rwy).toUpperCase();
-      const flightInfo = { callsign: cs, orig, origRwy, dest, destRwy, runways: {}, updatedAt: Date.now() };
+      const cs = (String(data?.atc?.callsign || '').trim() || (String(g.icao_airline || '').trim() + String(g.flight_number || '').trim()) || String(data?.aircraft?.reg || '').trim()).toUpperCase();
+      const orig = String(data?.origin?.icao_code || '').trim().toUpperCase();
+      const origRwy = String(data?.origin?.plan_rwy || '').trim().toUpperCase();
+      const dest = String(data?.destination?.icao_code || '').trim().toUpperCase();
+      const destRwy = String(data?.destination?.plan_rwy || '').trim().toUpperCase();
+      const meta = { pdfUrl, callsign: cs, orig, dest, updatedAt: Date.now() };
+
+      // Sync active flight + callsign with parent launcher
       try {
+        const flightInfo = { callsign: cs, orig, origRwy, dest, destRwy, runways: {}, updatedAt: Date.now() };
         localStorage.setItem('efb.simbrief.activeFlight', JSON.stringify(flightInfo));
         if (window.parent && window.parent.localStorage) {
           window.parent.localStorage.setItem('efb.simbrief.activeFlight', JSON.stringify(flightInfo));
@@ -423,55 +467,97 @@
           window.parent.postMessage({ type: 'simbrief-callsign-updated', callsign: cs }, '*');
         }
       } catch {}
-      toast(`Loaded OFP: ${orig} → ${dest}`);
+
+      // If cached PDF already matches this exact SimBrief PDF URL, skip re-downloading 1.2 MB!
+      const cachedMeta = await idb.get('meta').catch(() => null);
+      if (silentIfCached && cachedMeta && cachedMeta.pdfUrl === pdfUrl && pdfDoc) {
+        $('routePill').textContent = [cs, orig && dest ? `${orig} → ${dest}` : ''].filter(Boolean).join(' · ');
+        return;
+      }
+
+      toast(`Downloading OFP PDF (${orig} → ${dest})...`);
+      const pr = await fetch(pdfUrl, { cache: 'no-store' });
+      if (!pr.ok) throw new Error(`PDF download failed (HTTP ${pr.status})`);
+      const bytes = new Uint8Array(await pr.arrayBuffer());
+
+      await idb.set('pdf', bytes).catch(() => {});
+      await idb.set('meta', meta).catch(() => {});
+      await loadPdfBytes(bytes, meta);
+      toast(`Loaded OFP PDF (${pdfDoc.numPages} pages)`);
     } catch (err) {
-      toast(err.message || 'Could not load SimBrief OFP');
+      if (!pdfDoc) {
+        $('emptyState').hidden = false;
+        $('inpSimbrief').value = id;
+      }
+      toast(err.message || 'Could not load SimBrief PDF');
     } finally {
       btn.disabled = false;
-      btn.textContent = '↻ REFRESH OFP';
+      btn.textContent = '↻ FETCH OFP';
     }
   }
 
-  $('btnRefresh').addEventListener('click', () => fetchOfp());
-  $('btnLoadEmpty').addEventListener('click', () => fetchOfp($('inpSimbrief').value));
-  $('inpSimbrief').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); fetchOfp($('inpSimbrief').value); } });
-
-  $('btnCopyRoute').addEventListener('click', async () => {
-    if (!currentRoute || currentRoute === '—') return;
-    try {
-      await navigator.clipboard.writeText(currentRoute);
-      toast('ATC route copied');
-    } catch {
-      toast('Select route text to copy');
+  function updateVisiblePage() {
+    if (!pdfDoc) return;
+    const area = $('scrollArea');
+    const wraps = [...area.querySelectorAll('.page-wrap')];
+    if (!wraps.length) return;
+    const mid = area.scrollTop + area.clientHeight / 3;
+    let cur = 1;
+    for (const w of wraps) {
+      if (w.offsetTop <= mid) cur = +w.dataset.page;
     }
-  });
+    if (document.activeElement !== $('inpPage')) $('inpPage').value = String(cur);
+    $('btnPrev').disabled = cur <= 1;
+    $('btnNext').disabled = cur >= pdfDoc.numPages;
+  }
 
-  $('btnToggleBrief').addEventListener('click', () => {
-    const raw = $('vRawPlan');
-    raw.hidden = !raw.hidden;
-    $('btnToggleBrief').textContent = raw.hidden ? 'SHOW FULL BRIEFING' : 'HIDE FULL BRIEFING';
-  });
+  function jumpToPage(p) {
+    if (!pdfDoc) return;
+    const target = Math.min(pdfDoc.numPages, Math.max(1, p));
+    const el = $('scrollArea').querySelector(`.page-wrap[data-page="${target}"]`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      $('inpPage').value = String(target);
+    }
+  }
 
-  $('btnOpenPdf').addEventListener('click', () => {
-    if (!currentPdfUrl) return;
-    if (window.parent && window.parent.EFBNative && typeof window.parent.EFBNative.openExternal === 'function') {
-      window.parent.EFBNative.openExternal(currentPdfUrl);
+  $('scrollArea').addEventListener('scroll', updateVisiblePage);
+  $('btnPrev').onclick = () => jumpToPage((parseInt($('inpPage').value, 10) || 1) - 1);
+  $('btnNext').onclick = () => jumpToPage((parseInt($('inpPage').value, 10) || 1) + 1);
+  $('inpPage').addEventListener('change', () => jumpToPage(parseInt($('inpPage').value, 10) || 1));
+  $('inpPage').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('inpPage').blur(); jumpToPage(parseInt($('inpPage').value, 10) || 1); } });
+
+  $('btnZoomIn').onclick = () => { if (!pdfDoc) return; ui.scale = Math.min(3.0, +(currentScale * 1.2).toFixed(2)); saveUi(); applyToolbarState(); buildPdfLayout(pdfDoc); };
+  $('btnZoomOut').onclick = () => { if (!pdfDoc) return; ui.scale = Math.max(0.5, +(currentScale / 1.2).toFixed(2)); saveUi(); applyToolbarState(); buildPdfLayout(pdfDoc); };
+  $('btnFit').onclick = () => { if (!pdfDoc) return; ui.scale = 'fit'; saveUi(); applyToolbarState(); buildPdfLayout(pdfDoc); };
+  $('btnNight').onclick = () => { ui.night = !ui.night; saveUi(); applyToolbarState(); };
+  $('btnMark').onclick = () => { markMode = !markMode; applyToolbarState(); };
+  $('btnClearMarks').onclick = () => {
+    if (!currentPdfKey || !marks[currentPdfKey]) return;
+    if (!confirm('Clear all checkmarks and highlights on this OFP?')) return;
+    delete marks[currentPdfKey];
+    saveMarks();
+    document.querySelectorAll('canvas.mark-canvas').forEach((mc) => drawPageMarks(mc, +mc.parentElement.dataset.page));
+  };
+
+  $('btnFetch').onclick = () => fetchLatestOfp('', false);
+  $('btnEmptyFetch').onclick = () => fetchLatestOfp($('inpSimbrief').value, false);
+  $('inpSimbrief').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); fetchLatestOfp($('inpSimbrief').value, false); } });
+
+  /* -------- Boot: render cached OFP immediately, then check if SimBrief has a newer OFP -------- */
+  applyToolbarState();
+  (async () => {
+    const cachedBytes = await idb.get('pdf').catch(() => null);
+    const cachedMeta = await idb.get('meta').catch(() => null);
+    if (cachedBytes && cachedBytes.byteLength > 100) {
+      await loadPdfBytes(cachedBytes, cachedMeta);
+      if (getSimbriefId()) fetchLatestOfp('', true);
+    } else if (getSimbriefId()) {
+      fetchLatestOfp('', false);
     } else {
-      window.open(currentPdfUrl, '_blank', 'noopener');
+      $('emptyState').hidden = false;
     }
-  });
-
-  // Boot: show cached OFP immediately, then refresh if SimBrief ID exists
-  let cached = null;
-  try { cached = JSON.parse(localStorage.getItem(LS_OFP_CACHE) || 'null'); } catch {}
-  if (cached && cached.general) {
-    renderOfp(cached);
-    if (getSimbriefId()) fetchOfp();
-  } else if (getSimbriefId()) {
-    fetchOfp();
-  } else {
-    renderOfp(null);
-  }
+  })();
 })();
 </script>
 </body>

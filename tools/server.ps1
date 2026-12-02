@@ -9,7 +9,7 @@ $Host.UI.RawUI.WindowTitle = 'EFB-Test Companion Server'
 $rootDir = (Resolve-Path (Split-Path -Parent $PSScriptRoot)).Path.TrimEnd('\')
 $rootFull = $rootDir + '\'
 $SERVER_VERSION = 2
-$OtaWhitelistTop = @('index.html', 'manifest.webmanifest', 'css', 'js', 'icons', 'apps', 'vendor')
+$OtaWhitelistTop = @('index.html', 'manifest.webmanifest', 'css', 'js', 'icons', 'apps', 'vendor', 'tools/server.ps1')
 
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor [Net.SecurityProtocolType]::Tls11 -bor [Net.SecurityProtocolType]::Tls
 Add-Type -AssemblyName System.IO.Compression
@@ -197,7 +197,10 @@ function Sync-ChecklistFolder {
       })
     }
 
-    $json = if ($entries.Count -eq 0) { '[]' } else { ConvertTo-Json -InputObject @($entries) -Depth 4 }
+    $jsonLines = foreach ($e in $entries) {
+      "{`"id`":`"$(Json-Esc $e.id)`",`"aircraft`":`"$(Json-Esc $e.aircraft)`",`"title`":`"$(Json-Esc $e.title)`",`"file`":`"$(Json-Esc $e.file)`",`"size`":$($e.size)}"
+    }
+    $json = if ($entries.Count -eq 0) { '[]' } else { "[`r`n  " + ($jsonLines -join ",`r`n  ") + "`r`n]" }
     $old = if (Test-Path $idxPath) { [IO.File]::ReadAllText($idxPath, [Text.Encoding]::UTF8).Trim() } else { '' }
     if ($old -ne $json.Trim()) {
       [IO.File]::WriteAllText($idxPath, $json, (New-Object Text.UTF8Encoding($false)))

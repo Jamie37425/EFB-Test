@@ -1,5 +1,14 @@
 [
   {
+    "version": "2.5.1",
+    "date": "2026-12-02",
+    "changes": [
+      "Updated Flight Plan app to render the full SimBrief OFP PDF directly with offline caching, Night Mode, Zoom/Fit, and Mark/Clear highlighting",
+      "Added default VATSIM Radar app tile (opens inside EFB on Android, new tab on PC browser)",
+      "Fixed checklist folder PDF indexing in the PowerShell companion server"
+    ]
+  },
+  {
     "version": "2.5.0",
     "date": "2026-12-02",
     "changes": [

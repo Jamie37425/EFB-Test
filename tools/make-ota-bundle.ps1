@@ -35,7 +35,7 @@ if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
-$whitelist = @('index.html', 'manifest.webmanifest', 'css', 'js', 'icons', 'apps', 'vendor')
+$whitelist = @('index.html', 'manifest.webmanifest', 'css', 'js', 'icons', 'apps', 'vendor', 'tools\server.ps1')
 $projRoot = (Resolve-Path $proj).Path.TrimEnd('\') + '\'
 $zip = [System.IO.Compression.ZipFile]::Open($zipPath, 'Create')
 $fileCount = 0
