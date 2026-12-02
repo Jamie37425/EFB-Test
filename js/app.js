@@ -8,7 +8,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '2.5.3';
+  const VERSION = '2.5.4';
   const NATIVE = !!window.EFBNative;   // true when running inside the EFB Android app
   const DEFAULT_OTA_URL = 'https://github.com/Jamie37425/EFB-Test/releases/latest/download';
   const DEFAULT_STAMP = 1794585000000;
@@ -16,14 +16,15 @@
   const LS_SETTINGS = 'efb.settings.v1';
   const LS_STAMP = 'efb.stamp.v1';
   const LS_DIRTY = 'efb.dirty.v1';
-  const NEW_BUILTINS = ['notes', 'ofp', 'vatradar', 'fenix', 'vpilot'];
+  const NEW_BUILTINS = ['notes', 'ofp', 'vatradar', 'vpilot'];
+  const REMOVED_BUILTINS = ['fenix'];
 
   const COLORS = [
     '#0a9fd6', '#2563eb', '#1e3a8a', '#0d9488', '#16a34a',
     '#d97706', '#dc2626', '#c026d3', '#7c3aed', '#475569',
   ];
 
-  const DEFAULT_APPS = [{"id":"ofp","name":"Flight Plan","type":"url","url":"apps/ofp.html","icon":"📋","color":"#2563eb","mode":"embed"},{"id":"chk","name":"Checklists","type":"url","url":"apps/checklist.html","icon":"☑","color":"#16a34a","mode":"embed"},{"id":"notes","name":"Notes","type":"url","url":"apps/notes.html","icon":"📝","color":"#ffb300","mode":"embed"},{"id":"calc","name":"Wind & Conv","type":"url","url":"apps/calc.html","icon":"🧭","color":"#0a9fd6","mode":"embed"},{"id":"vpilot","name":"vPilot","type":"url","url":"http://{SIM_PC}:8085/","icon":"🎧","color":"#0891b2","mode":"embed","embedOk":true},{"id":"fenix","name":"Fenix EFB","type":"url","url":"http://{SIM_PC}:8083/","icon":"FX","color":"#1e3a8a","mode":"embed","embedOk":true},{"id":"vatradar","name":"VATSIM Radar","type":"url","url":"https://vatsim-radar.com/","icon":"📡","color":"#0d9488","mode":"embed","pcExternal":true},{"id":"windy","name":"Windy","type":"url","url":"apps/windy.html","icon":"🌀","color":"#7c3aed","mode":"embed","embedOk":true}];
+  const DEFAULT_APPS = [{"id":"ofp","name":"Flight Plan","type":"url","url":"apps/ofp.html","icon":"📋","color":"#2563eb","mode":"embed"},{"id":"chk","name":"Checklists","type":"url","url":"apps/checklist.html","icon":"☑","color":"#16a34a","mode":"embed"},{"id":"notes","name":"Notes","type":"url","url":"apps/notes.html","icon":"📝","color":"#ffb300","mode":"embed"},{"id":"calc","name":"Wind & Conv","type":"url","url":"apps/calc.html","icon":"🧭","color":"#0a9fd6","mode":"embed"},{"id":"vpilot","name":"vPilot","type":"url","url":"http://{SIM_PC}:8085/","icon":"🎧","color":"#0891b2","mode":"embed","embedOk":true},{"id":"vatradar","name":"VATSIM Radar","type":"url","url":"https://vatsim-radar.com/","icon":"📡","color":"#0d9488","mode":"embed","pcExternal":true},{"id":"windy","name":"Windy","type":"url","url":"apps/windy.html","icon":"🌀","color":"#7c3aed","mode":"embed","embedOk":true}];
 
   const DEFAULT_SETTINGS = {"simbriefId":"","callsign":"","dim":0,"iconSize":60,"bg":"default","bgImg":"","customBgs":[],"wake":true,"seconds":false,"dismissedBuiltins":[]};
 
@@ -209,6 +210,9 @@
   function ensureBuiltinApps() {
     const dismissed = Array.isArray(settings.dismissedBuiltins) ? settings.dismissedBuiltins : [];
     let changed = false;
+    const beforeLen = apps.length;
+    apps = apps.filter((a) => !REMOVED_BUILTINS.includes(a.id));
+    if (apps.length !== beforeLen) changed = true;
     for (const id of NEW_BUILTINS) {
       if (dismissed.includes(id)) continue;
       const def = DEFAULT_APPS.find((a) => a.id === id);

@@ -144,4 +144,4 @@ The compiled, aligned, and signed `EFB.apk` will be output directly to the root 
 
 This project is open-source under the [MIT License](LICENSE).
 Cockpit font **B612** is licensed under the SIL Open Font License (OFL).
-Third-party web services and local aircraft EFB servers linked via launcher bookmarks (such as SimBrief, Navigraph, VATSIM Radar, Windy, and Fenix) are independent platforms owned by their respective creators; Virtual EFB is not affiliated with or endorsed by them.
+Third-party web services linked via launcher bookmarks (such as SimBrief, Navigraph, VATSIM Radar, and Windy) are independent platforms owned by their respective creators; Virtual EFB is not affiliated with or endorsed by them.

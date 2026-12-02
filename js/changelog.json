@@ -1,5 +1,12 @@
 [
   {
+    "version": "2.5.4",
+    "date": "2026-12-02",
+    "changes": [
+      "Removed Fenix EFB from default built-in apps"
+    ]
+  },
+  {
     "version": "2.5.3",
     "date": "2026-12-02",
     "changes": [
