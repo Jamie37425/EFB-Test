@@ -1,5 +1,13 @@
 [
   {
+    "version": "2.5.2",
+    "date": "2026-12-02",
+    "changes": [
+      "Added default Fenix EFB tile (http://{SIM_PC}:8083/) using automatic Simulator PC IP resolution",
+      "Prompt to configure Simulator PC IP in Settings if a {SIM_PC} app is tapped on Android before connecting"
+    ]
+  },
+  {
     "version": "2.5.1",
     "date": "2026-12-02",
     "changes": [

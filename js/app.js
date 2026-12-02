@@ -8,7 +8,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '2.5.1';
+  const VERSION = '2.5.2';
   const NATIVE = !!window.EFBNative;   // true when running inside the EFB Android app
   const DEFAULT_OTA_URL = 'https://github.com/Jamie37425/EFB-Test/releases/latest/download';
   const DEFAULT_STAMP = 1794585000000;
@@ -16,14 +16,14 @@
   const LS_SETTINGS = 'efb.settings.v1';
   const LS_STAMP = 'efb.stamp.v1';
   const LS_DIRTY = 'efb.dirty.v1';
-  const NEW_BUILTINS = ['notes', 'ofp', 'vatradar'];
+  const NEW_BUILTINS = ['notes', 'ofp', 'vatradar', 'fenix'];
 
   const COLORS = [
     '#0a9fd6', '#2563eb', '#1e3a8a', '#0d9488', '#16a34a',
     '#d97706', '#dc2626', '#c026d3', '#7c3aed', '#475569',
   ];
 
-  const DEFAULT_APPS = [{"id":"ofp","name":"Flight Plan","type":"url","url":"apps/ofp.html","icon":"📋","color":"#2563eb","mode":"embed"},{"id":"chk","name":"Checklists","type":"url","url":"apps/checklist.html","icon":"☑","color":"#16a34a","mode":"embed"},{"id":"notes","name":"Notes","type":"url","url":"apps/notes.html","icon":"📝","color":"#ffb300","mode":"embed"},{"id":"calc","name":"Wind & Conv","type":"url","url":"apps/calc.html","icon":"🧭","color":"#0a9fd6","mode":"embed"},{"id":"vatradar","name":"VATSIM Radar","type":"url","url":"https://vatsim-radar.com/","icon":"📡","color":"#0d9488","mode":"embed","pcExternal":true},{"id":"windy","name":"Windy","type":"url","url":"apps/windy.html","icon":"🌀","color":"#7c3aed","mode":"embed","embedOk":true}];
+  const DEFAULT_APPS = [{"id":"ofp","name":"Flight Plan","type":"url","url":"apps/ofp.html","icon":"📋","color":"#2563eb","mode":"embed"},{"id":"chk","name":"Checklists","type":"url","url":"apps/checklist.html","icon":"☑","color":"#16a34a","mode":"embed"},{"id":"notes","name":"Notes","type":"url","url":"apps/notes.html","icon":"📝","color":"#ffb300","mode":"embed"},{"id":"calc","name":"Wind & Conv","type":"url","url":"apps/calc.html","icon":"🧭","color":"#0a9fd6","mode":"embed"},{"id":"fenix","name":"Fenix EFB","type":"url","url":"http://{SIM_PC}:8083/","icon":"FX","color":"#1e3a8a","mode":"embed","embedOk":true},{"id":"vatradar","name":"VATSIM Radar","type":"url","url":"https://vatsim-radar.com/","icon":"📡","color":"#0d9488","mode":"embed","pcExternal":true},{"id":"windy","name":"Windy","type":"url","url":"apps/windy.html","icon":"🌀","color":"#7c3aed","mode":"embed","embedOk":true}];
 
   const DEFAULT_SETTINGS = {"simbriefId":"","callsign":"","dim":0,"iconSize":60,"bg":"default","bgImg":"","customBgs":[],"wake":true,"seconds":false,"dismissedBuiltins":[]};
 
@@ -438,6 +438,11 @@
   const frames = $('frames');
 
   async function launch(app) {
+    if (NATIVE && app.type === 'url' && String(app.url || '').includes('{SIM_PC}') && !getPcHost()) {
+      toast(`Enter your Simulator PC IP in Settings first to connect to ${app.name}`, 3500);
+      $('btnSettings')?.click();
+      return;
+    }
     if (app.mode === 'external' || (!NATIVE && app.pcExternal)) { openExternal(app); return; }
     if (running.has(app.id)) { activate(app.id); return; }
 
