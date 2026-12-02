@@ -1,5 +1,17 @@
 [
   {
+    "version": "2.5.0",
+    "date": "2026-12-02",
+    "changes": [
+      "New built-in Flight Plan (OFP) app: SimBrief loadsheet, ZFW/TOW/LDW, fuel breakdown, Cost Index, cruise FL, ATC route & weather",
+      "Added Top of Descent (TOD) & ATC Crossing Restriction V/S calculator to Wind & Conv",
+      "Added Live VATSIM ATC frequencies strip to both Wind & Conv and Notes (ATC button)",
+      "Added interactive PDF Checklist markup (tap checkmarks & drag highlights) + CLEAR turnaround reset",
+      "Added 1-tap Running App Switcher tabs in the top bar to jump directly between open apps",
+      "Added smooth touch & mouse drag-and-drop tile reordering in EDIT mode"
+    ]
+  },
+  {
     "version": "2.4.10",
     "date": "2026-12-01",
     "changes": [

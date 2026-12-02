@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+<title>SimBrief Flight Plan & Loadsheet</title>
+<link href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&family=B612+Mono:wght@400;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #050b14; --bg2: #0a1626; --panel: #0e1e33; --panel2: #132a46;
+    --line: #1f3d63; --text: #e6f1ff; --dim: #7f97b5;
+    --cyan: #19d3ff; --amber: #ffb300; --green: #2dff6e; --red: #ff3b3b;
+    --font: "B612", system-ui, sans-serif; --mono: "B612 Mono", monospace;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); }
+  [hidden] { display: none !important; }
+  button { font-family: inherit; cursor: pointer; }
+
+  .top-bar {
+    position: sticky; top: 0; z-index: 10;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    padding: 8px 14px; background: var(--bg2); border-bottom: 1px solid var(--line);
+  }
+  .hdr-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .badge {
+    background: var(--cyan); color: var(--bg); font-size: 10px; font-weight: 700;
+    letter-spacing: 1.5px; padding: 3px 8px; border-radius: 4px;
+  }
+  .hdr-title { font-family: var(--mono); font-size: 15px; font-weight: 700; color: var(--green); letter-spacing: 1px; }
+  .hdr-sub { font-family: var(--mono); font-size: 11px; color: var(--dim); letter-spacing: 0.8px; }
+  .hdr-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+  .btn {
+    height: 32px; padding: 0 12px; border-radius: 6px;
+    background: var(--panel); color: var(--cyan); border: 1px solid var(--cyan);
+    font-size: 11px; font-weight: 700; letter-spacing: 1.5px;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn:active { background: var(--panel2); }
+  .btn:disabled { opacity: 0.5; pointer-events: none; }
+  .btn-amber { color: var(--amber); border-color: var(--amber); }
+  .btn-ghost { color: var(--dim); border-color: var(--line); }
+
+  .wrap { padding: 14px; display: flex; flex-direction: column; gap: 14px; max-width: 1280px; margin: 0 auto; }
+
+  .empty-card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    padding: 32px 20px; text-align: center; max-width: 520px; margin: 40px auto;
+  }
+  .empty-card h2 { margin: 0 0 8px; font-size: 16px; letter-spacing: 3px; color: var(--cyan); }
+  .empty-card p { margin: 0 0 16px; font-size: 13px; color: var(--dim); line-height: 1.5; }
+  .id-row { display: flex; gap: 8px; justify-content: center; max-width: 340px; margin: 0 auto; }
+  .id-row input {
+    flex: 1; height: 38px; padding: 0 12px; border-radius: 7px;
+    background: var(--bg); color: var(--cyan); border: 1px solid var(--line);
+    font-family: var(--mono); font-size: 15px;
+  }
+
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .card h3 { margin: 0; font-size: 12px; letter-spacing: 2.5px; color: var(--dim); font-weight: 700; }
+  .card h3::before { content: "■ "; color: var(--cyan); }
+
+  .kv-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px 12px; }
+  .kv {
+    background: var(--bg); border: 1px solid rgba(31, 61, 99, 0.7); border-radius: 8px;
+    padding: 8px 10px; display: flex; flex-direction: column; gap: 3px;
+  }
+  .kv .k { font-size: 9px; letter-spacing: 1.5px; color: var(--dim); text-transform: uppercase; }
+  .kv .v { font-family: var(--mono); font-size: 17px; font-weight: 700; color: var(--cyan); }
+  .kv .v.green { color: var(--green); }
+  .kv .v.amber { color: var(--amber); }
+  .kv .sub { font-family: var(--mono); font-size: 10px; color: var(--dim); }
+
+  .tbl { display: flex; flex-direction: column; gap: 6px; }
+  .trow {
+    display: flex; justify-content: space-between; align-items: baseline;
+    font-family: var(--mono); font-size: 13px; border-bottom: 1px solid rgba(31, 61, 99, 0.55);
+    padding-bottom: 5px;
+  }
+  .trow:last-child { border-bottom: 0; padding-bottom: 0; }
+  .trow .tk { font-family: var(--font); font-size: 11px; letter-spacing: 1.2px; color: var(--dim); }
+  .trow .tv { font-weight: 700; color: var(--text); font-size: 15px; }
+  .trow.hi .tv { color: var(--green); font-size: 17px; }
+  .trow.warn .tv { color: var(--amber); }
+
+  .route-box {
+    background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
+    padding: 10px 12px; font-family: var(--mono); font-size: 13px; color: var(--green);
+    line-height: 1.5; word-break: break-word; user-select: text; -webkit-user-select: text;
+  }
+  .wx-list { display: flex; flex-direction: column; gap: 6px; }
+  .wx-item {
+    background: var(--bg); border: 1px solid rgba(31, 61, 99, 0.6); border-radius: 7px;
+    padding: 7px 10px; font-family: var(--mono); font-size: 11px; color: var(--cyan); line-height: 1.4;
+  }
+  .wx-item b { color: var(--amber); margin-right: 6px; }
+
+  .raw-plan {
+    background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
+    padding: 12px; font-family: var(--mono); font-size: 11px; color: var(--text);
+    overflow-x: auto; max-height: 520px; overflow-y: auto; line-height: 1.4;
+    white-space: pre-wrap; user-select: text; -webkit-user-select: text;
+  }
+  .raw-plan img { max-width: 100%; height: auto; filter: invert(0.9) hue-rotate(180deg); }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
+    background: var(--panel2); color: var(--green); border: 1px solid var(--green);
+    padding: 8px 16px; border-radius: 8px; font-size: 12px; letter-spacing: 1px; z-index: 50;
+  }
+
+  @media (max-width: 960px) { .grid3 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+  <header class="top-bar">
+    <div class="hdr-left">
+      <span class="badge">SIMBRIEF OFP</span>
+      <span class="hdr-title" id="hdrRoute">NO ACTIVE OFP</span>
+      <span class="hdr-sub" id="hdrMeta"></span>
+    </div>
+    <div class="hdr-actions">
+      <button type="button" class="btn btn-ghost" id="btnOpenPdf" hidden>PDF OFP ↗</button>
+      <button type="button" class="btn btn-amber" id="btnRefresh">↻ REFRESH OFP</button>
+    </div>
+  </header>
+
+  <div class="empty-card" id="emptyState" hidden>
+    <h2>LOAD SIMBRIEF FLIGHT PLAN</h2>
+    <p>Enter your SimBrief Pilot ID or Username (or set it once in EFB ⚙ Settings) to pull your active Operational Flight Plan, Loadsheet, Fuel, and Route.</p>
+    <div class="id-row">
+      <input type="text" id="inpSimbrief" maxlength="24" placeholder="Pilot ID or Username" />
+      <button type="button" class="btn btn-amber" id="btnLoadEmpty">FETCH OFP</button>
+    </div>
+  </div>
+
+  <main class="wrap" id="mainWrap" hidden>
+    <div class="grid3">
+      <!-- FMS INIT & SCHEDULE -->
+      <section class="card">
+        <h3>FMS INIT & SCHEDULE</h3>
+        <div class="kv-grid">
+          <div class="kv"><span class="k">COST INDEX</span><span class="v amber" id="vCi">—</span><span class="sub" id="vCruiseProf"></span></div>
+          <div class="kv"><span class="k">INIT CRUISE</span><span class="v green" id="vFl">—</span><span class="sub" id="vTropo"></span></div>
+          <div class="kv"><span class="k">DISTANCE / ETE</span><span class="v" id="vDist">—</span><span class="sub" id="vEte"></span></div>
+          <div class="kv"><span class="k">AVG WIND / ISA</span><span class="v" id="vWind">—</span><span class="sub" id="vIsa"></span></div>
+        </div>
+        <div class="tbl">
+          <div class="trow"><span class="tk">AIRCRAFT</span><span class="tv" id="vAcft">—</span></div>
+          <div class="trow"><span class="tk">DEP / ARR RWY</span><span class="tv" id="vRwys">—</span></div>
+          <div class="trow"><span class="tk">ALTERNATE</span><span class="tv" id="vAltn">—</span></div>
+          <div class="trow"><span class="tk">SCHED OUT / OFF</span><span class="tv" id="vOutOff">—</span></div>
+          <div class="trow"><span class="tk">SCHED ON / IN</span><span class="tv" id="vOnIn">—</span></div>
+        </div>
+      </section>
+
+      <!-- WEIGHTS LOADSHEET -->
+      <section class="card">
+        <h3>WEIGHTS (<span id="uWgt">KG</span>)</h3>
+        <div class="kv-grid">
+          <div class="kv"><span class="k">EST ZFW</span><span class="v green" id="vZfw">—</span><span class="sub" id="vMaxZfw"></span></div>
+          <div class="kv"><span class="k">EST TOW</span><span class="v amber" id="vTow">—</span><span class="sub" id="vMaxTow"></span></div>
+          <div class="kv"><span class="k">EST LDW</span><span class="v" id="vLdw">—</span><span class="sub" id="vMaxLdw"></span></div>
+          <div class="kv"><span class="k">PAX / CARGO</span><span class="v" id="vPax">—</span><span class="sub" id="vCargo"></span></div>
+        </div>
+        <div class="tbl">
+          <div class="trow"><span class="tk">OPERATING EMPTY (OEW)</span><span class="tv" id="vOew">—</span></div>
+          <div class="trow"><span class="tk">PAYLOAD</span><span class="tv" id="vPayload">—</span></div>
+          <div class="trow"><span class="tk">AIRAC CYCLE</span><span class="tv" id="vAirac">—</span></div>
+        </div>
+      </section>
+
+      <!-- FUEL PLAN -->
+      <section class="card">
+        <h3>FUEL PLAN (<span id="uFuel">KG</span>)</h3>
+        <div class="tbl">
+          <div class="trow hi"><span class="tk">BLOCK FUEL (RAMP)</span><span class="tv" id="fBlock">—</span></div>
+          <div class="trow warn"><span class="tk">MIN TAKEOFF FUEL</span><span class="tv" id="fMinTo">—</span></div>
+          <div class="trow"><span class="tk">TRIP (ENROUTE)</span><span class="tv" id="fTrip">—</span></div>
+          <div class="trow"><span class="tk">CONTINGENCY</span><span class="tv" id="fCont">—</span></div>
+          <div class="trow"><span class="tk">ALTERNATE</span><span class="tv" id="fAltn">—</span></div>
+          <div class="trow"><span class="tk">FINAL RESERVE</span><span class="tv" id="fFinRes">—</span></div>
+          <div class="trow"><span class="tk">EXTRA FUEL</span><span class="tv" id="fExtra">—</span></div>
+          <div class="trow"><span class="tk">TAXI FUEL</span><span class="tv" id="fTaxi">—</span></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ATC ROUTE & AIRPORT WEATHER -->
+    <section class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+        <h3>ATC ROUTE & AIRPORT WEATHER</h3>
+        <button type="button" class="btn btn-ghost" id="btnCopyRoute" style="height:26px;font-size:10px;">COPY ROUTE</button>
+      </div>
+      <div class="route-box" id="vRoute">—</div>
+      <div class="wx-list" id="vWxList"></div>
+    </section>
+
+    <!-- EXPANDABLE FULL BRIEFING -->
+    <section class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+        <h3>OPERATIONAL FLIGHT PLAN (TEXT BRIEFING)</h3>
+        <button type="button" class="btn btn-ghost" id="btnToggleBrief" style="height:26px;font-size:10px;">SHOW FULL BRIEFING</button>
+      </div>
+      <div class="raw-plan" id="vRawPlan" hidden></div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" hidden></div>
+
+<script>
+(() => {
+  'use strict';
+  const LS_OFP_CACHE = 'efb.simbrief.ofpCache.v1';
+  const $ = (id) => document.getElementById(id);
+
+  let toastTm;
+  function toast(msg) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.hidden = false;
+    clearTimeout(toastTm);
+    toastTm = setTimeout(() => { t.hidden = true; }, 2200);
+  }
+
+  function getSimbriefId() {
+    try {
+      if (window.parent && window.parent.localStorage) {
+        const ps = JSON.parse(window.parent.localStorage.getItem('efb.settings.v1') || '{}');
+        if (ps.simbriefId && ps.simbriefId.trim()) return ps.simbriefId.trim();
+      }
+    } catch {}
+    try {
+      const ls = JSON.parse(localStorage.getItem('efb.settings.v1') || '{}');
+      if (ls.simbriefId && ls.simbriefId.trim()) return ls.simbriefId.trim();
+    } catch {}
+    return '';
+  }
+
+  function saveSimbriefId(id) {
+    try {
+      if (window.parent && window.parent.localStorage) {
+        const s = JSON.parse(window.parent.localStorage.getItem('efb.settings.v1') || '{}');
+        s.simbriefId = id;
+        window.parent.localStorage.setItem('efb.settings.v1', JSON.stringify(s));
+      }
+      const s = JSON.parse(localStorage.getItem('efb.settings.v1') || '{}');
+      s.simbriefId = id;
+      localStorage.setItem('efb.settings.v1', JSON.stringify(s));
+    } catch {}
+  }
+
+  const sStr = (v) => (typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '');
+  const fmtNum = (v) => {
+    const n = parseInt(sStr(v), 10);
+    return isNaN(n) ? '—' : n.toLocaleString('en-US');
+  };
+  const fmtHm = (secStr) => {
+    const s = parseInt(sStr(secStr), 10);
+    if (isNaN(s) || s <= 0) return '—';
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+    return `${String(h).padStart(2, '0')}h ${String(m).padStart(2, '0')}m`;
+  };
+  const fmtZulu = (unixStr) => {
+    const ts = parseInt(sStr(unixStr), 10);
+    if (isNaN(ts) || ts <= 0) return '—';
+    const d = new Date(ts * 1000);
+    return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}Z`;
+  };
+
+  let currentPdfUrl = '';
+  let currentRoute = '';
+
+  function renderOfp(data) {
+    if (!data || !data.general) {
+      $('mainWrap').hidden = true;
+      $('emptyState').hidden = false;
+      $('inpSimbrief').value = getSimbriefId();
+      return;
+    }
+    $('emptyState').hidden = true;
+    $('mainWrap').hidden = false;
+
+    const g = data.general || {};
+    const o = data.origin || {};
+    const d = data.destination || {};
+    const altn = Array.isArray(data.alternate) ? data.alternate[0] : (data.alternate || {});
+    const w = data.weights || {};
+    const f = data.fuel || {};
+    const t = data.times || {};
+    const a = data.aircraft || {};
+    const p = data.params || {};
+
+    const cs = (sStr(data?.atc?.callsign) || (sStr(g.icao_airline) + sStr(g.flight_number)) || sStr(a.reg) || 'FLIGHT').toUpperCase();
+    const orig = sStr(o.icao_code).toUpperCase();
+    const dest = sStr(d.icao_code).toUpperCase();
+    const origRwy = sStr(o.plan_rwy).toUpperCase();
+    const destRwy = sStr(d.plan_rwy).toUpperCase();
+    const units = (sStr(p.units) || 'kgs').toUpperCase().startsWith('LB') ? 'LBS' : 'KG';
+
+    $('hdrRoute').textContent = `${cs} · ${orig || '----'} → ${dest || '----'}`;
+    $('hdrMeta').textContent = [sStr(a.icaocode), sStr(a.reg), p.time_generated ? 'GEN ' + fmtZulu(p.time_generated) : ''].filter(Boolean).join(' · ');
+    $('uWgt').textContent = units;
+    $('uFuel').textContent = units;
+
+    $('vCi').textContent = sStr(g.costindex) || '—';
+    $('vCruiseProf').textContent = sStr(g.cruise_profile) || '';
+    const altFt = parseInt(sStr(g.initial_altitude), 10);
+    $('vFl').textContent = !isNaN(altFt) ? (altFt >= 10000 ? 'FL' + Math.round(altFt / 100) : altFt + ' FT') : '—';
+    $('vTropo').textContent = sStr(g.avg_tropopause) ? `TROPO ${fmtNum(g.avg_tropopause)} FT` : '';
+    $('vDist').textContent = sStr(g.route_distance) ? `${fmtNum(g.route_distance)} NM` : '—';
+    $('vEte').textContent = `ETE ${fmtHm(t.est_time_enroute)}`;
+
+    const wc = parseInt(sStr(g.avg_wind_comp), 10);
+    $('vWind').textContent = !isNaN(wc) ? (wc >= 0 ? `TL +${wc} KT` : `HD ${wc} KT`) : (sStr(g.avg_wind_dir) ? `${sStr(g.avg_wind_dir)}/${sStr(g.avg_wind_spd)}` : '—');
+    const isa = parseInt(sStr(g.avg_temp_dev), 10);
+    $('vIsa').textContent = !isNaN(isa) ? `ISA ${isa >= 0 ? '+' + isa : isa}°C` : '';
+
+    $('vAcft').textContent = [sStr(a.icaocode), sStr(a.name), sStr(a.reg)].filter(Boolean).join(' · ') || '—';
+    $('vRwys').textContent = `${orig}${origRwy ? '/' + origRwy : ''} → ${dest}${destRwy ? '/' + destRwy : ''}`;
+    $('vAltn').textContent = sStr(altn?.icao_code) ? `${sStr(altn.icao_code).toUpperCase()}${sStr(altn.plan_rwy) ? '/' + sStr(altn.plan_rwy).toUpperCase() : ''}` : 'NONE';
+    $('vOutOff').textContent = `${fmtZulu(t.sched_out || t.est_out)} / ${fmtZulu(t.sched_off || t.est_off)}`;
+    $('vOnIn').textContent = `${fmtZulu(t.sched_on || t.est_on)} / ${fmtZulu(t.sched_in || t.est_in)}`;
+
+    $('vZfw').textContent = fmtNum(w.est_zfw);
+    $('vMaxZfw').textContent = sStr(w.max_zfw) ? `MAX ${fmtNum(w.max_zfw)}` : '';
+    $('vTow').textContent = fmtNum(w.est_tow);
+    $('vMaxTow').textContent = sStr(w.max_tow) ? `MAX ${fmtNum(w.max_tow)}` : '';
+    $('vLdw').textContent = fmtNum(w.est_ldw);
+    $('vMaxLdw').textContent = sStr(w.max_ldw) ? `MAX ${fmtNum(w.max_ldw)}` : '';
+    $('vPax').textContent = sStr(w.pax_count) ? `${sStr(w.pax_count)} PAX` : '—';
+    $('vCargo').textContent = sStr(w.cargo) ? `CARGO ${fmtNum(w.cargo)} ${units}` : '';
+    $('vOew').textContent = fmtNum(w.oew);
+    $('vPayload').textContent = fmtNum(w.payload);
+    $('vAirac').textContent = sStr(p.airac) || '—';
+
+    $('fBlock').textContent = fmtNum(f.plan_ramp);
+    $('fMinTo').textContent = fmtNum(f.min_takeoff);
+    $('fTrip').textContent = fmtNum(f.enroute_burn);
+    $('fCont').textContent = fmtNum(f.contingency);
+    $('fAltn').textContent = fmtNum(f.alternate_burn);
+    $('fFinRes').textContent = fmtNum(f.reserve);
+    $('fExtra').textContent = fmtNum(f.extra);
+    $('fTaxi').textContent = fmtNum(f.taxi);
+
+    currentRoute = sStr(g.route) || '—';
+    $('vRoute').textContent = `${orig}${origRwy ? '/' + origRwy : ''}  ${currentRoute}  ${dest}${destRwy ? '/' + destRwy : ''}`;
+
+    const wxWrap = $('vWxList');
+    wxWrap.textContent = '';
+    [
+      ['DEP ' + orig, sStr(o.metar)],
+      ['ARR ' + dest, sStr(d.metar)],
+      [sStr(altn?.icao_code) ? 'ALTN ' + sStr(altn.icao_code).toUpperCase() : '', sStr(altn?.metar)],
+    ].forEach(([lbl, met]) => {
+      if (!lbl || !met) return;
+      const div = document.createElement('div');
+      div.className = 'wx-item';
+      const b = document.createElement('b');
+      b.textContent = lbl;
+      div.append(b, document.createTextNode(met));
+      wxWrap.appendChild(div);
+    });
+
+    const dir = sStr(data?.files?.directory);
+    const pdfLink = sStr(data?.files?.pdf?.link);
+    currentPdfUrl = dir && pdfLink ? dir + pdfLink : '';
+    $('btnOpenPdf').hidden = !currentPdfUrl;
+
+    const planHtml = sStr(data?.text?.plan_html);
+    $('vRawPlan').innerHTML = planHtml || 'Full text briefing not included in this OFP.';
+  }
+
+  async function fetchOfp(overrideId = '') {
+    let id = (overrideId || getSimbriefId()).trim();
+    if (!id) {
+      renderOfp(null);
+      return;
+    }
+    saveSimbriefId(id);
+    const btn = $('btnRefresh');
+    btn.disabled = true;
+    btn.textContent = 'LOADING...';
+
+    try {
+      const param = /^\d+$/.test(id) ? `userid=${encodeURIComponent(id)}` : `username=${encodeURIComponent(id)}`;
+      const url = `https://www.simbrief.com/api/xml.fetcher.php?${param}&json=1&t=${Date.now()}`;
+      let data = null;
+
+      if (window.parent && window.parent.EFBNative && typeof window.parent.EFBNative.fetchUrl === 'function') {
+        try { data = JSON.parse(window.parent.EFBNative.fetchUrl(url)); } catch {}
+      }
+      if (!data) {
+        const r = await fetch(url, { cache: 'no-store' });
+        if (r.ok) data = await r.json();
+      }
+      if (!data || data?.fetch?.status !== 'Success') {
+        throw new Error(data?.fetch?.status || 'No active SimBrief OFP found');
+      }
+
+      try { localStorage.setItem(LS_OFP_CACHE, JSON.stringify(data)); } catch {}
+      renderOfp(data);
+
+      // Sync callsign & activeFlight with parent launcher & Wind/Conv app
+      const g = data.general || {};
+      const cs = (sStr(data?.atc?.callsign) || (sStr(g.icao_airline) + sStr(g.flight_number)) || sStr(data?.aircraft?.reg)).toUpperCase();
+      const orig = sStr(data?.origin?.icao_code).toUpperCase();
+      const origRwy = sStr(data?.origin?.plan_rwy).toUpperCase();
+      const dest = sStr(data?.destination?.icao_code).toUpperCase();
+      const destRwy = sStr(data?.destination?.plan_rwy).toUpperCase();
+      const flightInfo = { callsign: cs, orig, origRwy, dest, destRwy, runways: {}, updatedAt: Date.now() };
+      try {
+        localStorage.setItem('efb.simbrief.activeFlight', JSON.stringify(flightInfo));
+        if (window.parent && window.parent.localStorage) {
+          window.parent.localStorage.setItem('efb.simbrief.activeFlight', JSON.stringify(flightInfo));
+        }
+        if (cs && window.parent && typeof window.parent.postMessage === 'function') {
+          window.parent.postMessage({ type: 'simbrief-callsign-updated', callsign: cs }, '*');
+        }
+      } catch {}
+      toast(`Loaded OFP: ${orig} → ${dest}`);
+    } catch (err) {
+      toast(err.message || 'Could not load SimBrief OFP');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '↻ REFRESH OFP';
+    }
+  }
+
+  $('btnRefresh').addEventListener('click', () => fetchOfp());
+  $('btnLoadEmpty').addEventListener('click', () => fetchOfp($('inpSimbrief').value));
+  $('inpSimbrief').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); fetchOfp($('inpSimbrief').value); } });
+
+  $('btnCopyRoute').addEventListener('click', async () => {
+    if (!currentRoute || currentRoute === '—') return;
+    try {
+      await navigator.clipboard.writeText(currentRoute);
+      toast('ATC route copied');
+    } catch {
+      toast('Select route text to copy');
+    }
+  });
+
+  $('btnToggleBrief').addEventListener('click', () => {
+    const raw = $('vRawPlan');
+    raw.hidden = !raw.hidden;
+    $('btnToggleBrief').textContent = raw.hidden ? 'SHOW FULL BRIEFING' : 'HIDE FULL BRIEFING';
+  });
+
+  $('btnOpenPdf').addEventListener('click', () => {
+    if (!currentPdfUrl) return;
+    if (window.parent && window.parent.EFBNative && typeof window.parent.EFBNative.openExternal === 'function') {
+      window.parent.EFBNative.openExternal(currentPdfUrl);
+    } else {
+      window.open(currentPdfUrl, '_blank', 'noopener');
+    }
+  });
+
+  // Boot: show cached OFP immediately, then refresh if SimBrief ID exists
+  let cached = null;
+  try { cached = JSON.parse(localStorage.getItem(LS_OFP_CACHE) || 'null'); } catch {}
+  if (cached && cached.general) {
+    renderOfp(cached);
+    if (getSimbriefId()) fetchOfp();
+  } else if (getSimbriefId()) {
+    fetchOfp();
+  } else {
+    renderOfp(null);
+  }
+})();
+</script>
+</body>
+</html>

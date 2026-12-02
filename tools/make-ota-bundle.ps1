@@ -81,11 +81,13 @@ $hash = (Get-FileHash -Algorithm SHA256 $zipPath).Hash.ToLowerInvariant()
 $clPath = Join-Path $proj 'js\changelog.json'
 if (Test-Path $clPath) {
   try {
-    $clList = @(ConvertFrom-Json ([IO.File]::ReadAllText($clPath, [Text.Encoding]::UTF8)))
-    $match = $clList | Where-Object { $_.version -eq $Version } | Select-Object -First 1
+    $parsed = ConvertFrom-Json ([IO.File]::ReadAllText($clPath, [Text.Encoding]::UTF8))
+    $clList = if ($parsed -is [Array]) { $parsed } else { @($parsed) }
+    $match = $clList | Where-Object { [string]$_.version -eq $Version } | Select-Object -First 1
     if (-not $match -and $clList.Count -gt 0) { $match = $clList[0] }
-    if ($match -and $match.changes -and @($match.changes).Count -gt 0) {
-      $Notes = (@($match.changes) | ForEach-Object { "• $_" }) -join "`n"
+    if ($match -and $match.changes) {
+      $lines = @($match.changes) | ForEach-Object { "- $([string]$_)" }
+      if ($lines.Count -gt 0) { $Notes = $lines -join "`n" }
     }
   } catch {}
 }

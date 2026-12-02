@@ -105,7 +105,14 @@
     border-radius: 4px; overflow: hidden; flex: 0 0 auto;
   }
   .page-wrap canvas { display: block; }
-  .canvas-scroll.night .page-wrap canvas {
+  .page-wrap canvas.mark-canvas {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    pointer-events: none; touch-action: none;
+  }
+  .canvas-scroll.marking .page-wrap canvas.mark-canvas {
+    pointer-events: auto; cursor: crosshair;
+  }
+  .canvas-scroll.night .page-wrap canvas.pdf-canvas {
     filter: invert(0.92) hue-rotate(180deg) contrast(1.05);
   }
 
@@ -168,6 +175,9 @@
     <button class="tb-btn" id="btnFit" title="Fit width">FIT</button>
     <button class="tb-btn" id="btnZoomIn" title="Zoom in">+</button>
     <button class="tb-btn" id="btnNight" title="Invert PDF colours for night cockpit">☾</button>
+    <span class="bar-sep"></span>
+    <button class="tb-btn" id="btnMark" title="Tap to stamp ✓ checkmarks or drag to highlight">✓ MARK</button>
+    <button class="tb-btn" id="btnClearMarks" title="Clear all marks on this checklist for next flight leg">↺ CLEAR</button>
     <span class="cache-badge" id="cacheBadge" hidden></span>
     <button class="btn btn-amber" id="btnAddPdf">+ PDF</button>
   </header>
@@ -611,11 +621,21 @@
       wrap.style.height = `${Math.floor(vp.height)}px`;
 
       const canvas = document.createElement('canvas');
+      canvas.className = 'pdf-canvas';
       canvas.width = Math.floor(vp.width * dpr);
       canvas.height = Math.floor(vp.height * dpr);
       canvas.style.width = `${Math.floor(vp.width)}px`;
       canvas.style.height = `${Math.floor(vp.height)}px`;
       wrap.appendChild(canvas);
+
+      const markCanvas = document.createElement('canvas');
+      markCanvas.className = 'mark-canvas';
+      markCanvas.width = Math.floor(vp.width * dpr);
+      markCanvas.height = Math.floor(vp.height * dpr);
+      wrap.appendChild(markCanvas);
+      attachMarkHandlers(markCanvas, p);
+      drawPageMarks(markCanvas, p);
+
       area.appendChild(wrap);
 
       const ctx = canvas.getContext('2d');
@@ -664,6 +684,139 @@
   $('btnFit').onclick = () => { uiState.scale = 'fit'; saveState(); renderUI(); renderAllPages(); };
   $('btnNight').onclick = () => { uiState.night = !uiState.night; saveState(); renderUI(); };
   $('btnToggleSide').onclick = () => { $('sidebar').classList.toggle('collapsed'); if (uiState.scale === 'fit') setTimeout(renderAllPages, 50); };
+
+  /* -------- Interactive PDF Checkmark & Highlight Markup -------- */
+  const LS_MARKS = 'efb.pdfchecklists.marks.v1';
+  let markMode = false;
+  let allMarks = loadJSON(LS_MARKS, {});
+  function saveMarks() { try { localStorage.setItem(LS_MARKS, JSON.stringify(allMarks)); } catch {} }
+
+  function pageMarks(pageNum) {
+    const docId = uiState.activeId || '';
+    if (!docId) return [];
+    if (!allMarks[docId]) allMarks[docId] = {};
+    if (!Array.isArray(allMarks[docId][pageNum])) allMarks[docId][pageNum] = [];
+    return allMarks[docId][pageNum];
+  }
+
+  function drawPageMarks(mc, pageNum) {
+    const ctx = mc.getContext('2d');
+    const w = mc.width, h = mc.height;
+    ctx.clearRect(0, 0, w, h);
+    const items = pageMarks(pageNum);
+    items.forEach((m) => {
+      if (m.type === 'check') {
+        const cx = m.x * w, cy = m.y * h;
+        const r = Math.max(12, Math.round(w * 0.016));
+        ctx.save();
+        ctx.fillStyle = 'rgba(10, 32, 22, 0.88)';
+        ctx.strokeStyle = '#2dff6e';
+        ctx.lineWidth = Math.max(2, r * 0.16);
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(cx - r * 0.45, cy + r * 0.02);
+        ctx.lineTo(cx - r * 0.1, cy + r * 0.38);
+        ctx.lineTo(cx + r * 0.48, cy - r * 0.35);
+        ctx.strokeStyle = '#2dff6e';
+        ctx.lineWidth = Math.max(2.5, r * 0.22);
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+        ctx.restore();
+      } else if (m.type === 'hi' && Array.isArray(m.pts) && m.pts.length > 1) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(45, 255, 110, 0.32)';
+        ctx.lineWidth = Math.max(14, Math.round(w * 0.022));
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        m.pts.forEach(([px, py], i) => {
+          if (i === 0) ctx.moveTo(px * w, py * h);
+          else ctx.lineTo(px * w, py * h);
+        });
+        ctx.stroke();
+        ctx.restore();
+      }
+    });
+  }
+
+  function attachMarkHandlers(mc, pageNum) {
+    let down = false, dragged = false, pts = [], sx = 0, sy = 0;
+    const norm = (e) => {
+      const r = mc.getBoundingClientRect();
+      return [
+        Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)),
+        Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)),
+      ];
+    };
+    mc.addEventListener('pointerdown', (e) => {
+      if (!markMode) return;
+      e.preventDefault();
+      down = true; dragged = false;
+      sx = e.clientX; sy = e.clientY;
+      pts = [norm(e)];
+      mc.setPointerCapture(e.pointerId);
+    });
+    mc.addEventListener('pointermove', (e) => {
+      if (!down) return;
+      if (Math.hypot(e.clientX - sx, e.clientY - sy) > 10) dragged = true;
+      if (dragged) {
+        pts.push(norm(e));
+        drawPageMarks(mc, pageNum);
+        const ctx = mc.getContext('2d');
+        const w = mc.width, h = mc.height;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(45, 255, 110, 0.32)';
+        ctx.lineWidth = Math.max(14, Math.round(w * 0.022));
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        pts.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px * w, py * h) : ctx.lineTo(px * w, py * h)));
+        ctx.stroke();
+        ctx.restore();
+      }
+    });
+    const finish = (e) => {
+      if (!down) return;
+      down = false;
+      const items = pageMarks(pageNum);
+      if (dragged && pts.length > 1) {
+        // Keep horizontal lines snap-straight if nearly flat
+        const dy = Math.abs(pts[pts.length - 1][1] - pts[0][1]);
+        const finalPts = dy < 0.018 ? [[pts[0][0], pts[0][1]], [pts[pts.length - 1][0], pts[0][1]]] : pts;
+        items.push({ type: 'hi', pts: finalPts });
+      } else {
+        const [nx, ny] = norm(e);
+        const hitIdx = items.findIndex((m) => m.type === 'check' && Math.hypot(m.x - nx, m.y - ny) < 0.032);
+        if (hitIdx >= 0) items.splice(hitIdx, 1);
+        else items.push({ type: 'check', x: nx, y: ny });
+      }
+      saveMarks();
+      drawPageMarks(mc, pageNum);
+    };
+    mc.addEventListener('pointerup', finish);
+    mc.addEventListener('pointercancel', () => { down = false; drawPageMarks(mc, pageNum); });
+  }
+
+  $('btnMark').onclick = () => {
+    markMode = !markMode;
+    $('btnMark').classList.toggle('on', markMode);
+    $('scrollArea').classList.toggle('marking', markMode);
+  };
+  $('btnClearMarks').onclick = () => {
+    const docId = uiState.activeId;
+    if (!docId || !allMarks[docId]) return;
+    if (!confirm('Clear all checkmarks and highlights on this checklist for the next leg?')) return;
+    delete allMarks[docId];
+    saveMarks();
+    document.querySelectorAll('canvas.mark-canvas').forEach((mc) => {
+      const p = +mc.parentElement.dataset.page;
+      drawPageMarks(mc, p);
+    });
+  };
 
   /* -------- Add / Delete PDF Checklists -------- */
   const dlg = $('addDialog');

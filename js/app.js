@@ -8,7 +8,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '2.4.10';
+  const VERSION = '2.5.0';
   const NATIVE = !!window.EFBNative;   // true when running inside the EFB Android app
   const DEFAULT_OTA_URL = 'https://github.com/Jamie37425/EFB-Test/releases/latest/download';
   const DEFAULT_STAMP = 1794585000000;
@@ -16,14 +16,14 @@
   const LS_SETTINGS = 'efb.settings.v1';
   const LS_STAMP = 'efb.stamp.v1';
   const LS_DIRTY = 'efb.dirty.v1';
-  const NEW_BUILTINS = ['notes'];
+  const NEW_BUILTINS = ['notes', 'ofp'];
 
   const COLORS = [
     '#0a9fd6', '#2563eb', '#1e3a8a', '#0d9488', '#16a34a',
     '#d97706', '#dc2626', '#c026d3', '#7c3aed', '#475569',
   ];
 
-  const DEFAULT_APPS = [{"id":"chk","name":"Checklists","type":"url","url":"apps/checklist.html","icon":"☑","color":"#16a34a","mode":"embed"},{"id":"notes","name":"Notes","type":"url","url":"apps/notes.html","icon":"📝","color":"#ffb300","mode":"embed"},{"id":"calc","name":"Wind & Conv","type":"url","url":"apps/calc.html","icon":"🧭","color":"#0a9fd6","mode":"embed"},{"id":"windy","name":"Windy","type":"url","url":"apps/windy.html","icon":"🌀","color":"#7c3aed","mode":"embed","embedOk":true}];
+  const DEFAULT_APPS = [{"id":"ofp","name":"Flight Plan","type":"url","url":"apps/ofp.html","icon":"📋","color":"#2563eb","mode":"embed"},{"id":"chk","name":"Checklists","type":"url","url":"apps/checklist.html","icon":"☑","color":"#16a34a","mode":"embed"},{"id":"notes","name":"Notes","type":"url","url":"apps/notes.html","icon":"📝","color":"#ffb300","mode":"embed"},{"id":"calc","name":"Wind & Conv","type":"url","url":"apps/calc.html","icon":"🧭","color":"#0a9fd6","mode":"embed"},{"id":"windy","name":"Windy","type":"url","url":"apps/windy.html","icon":"🌀","color":"#7c3aed","mode":"embed","embedOk":true}];
 
   const DEFAULT_SETTINGS = {"simbriefId":"","callsign":"","dim":0,"iconSize":60,"bg":"default","bgImg":"","customBgs":[],"wake":true,"seconds":false,"dismissedBuiltins":[]};
 
@@ -279,6 +279,7 @@
 
   /* ================= HOME GRID ================= */
   const grid = $('grid');
+  let draggingAppId = null, dragGhost = null, dragMoved = false, dragStartX = 0, dragStartY = 0;
 
   function renderGrid() {
     grid.textContent = '';
@@ -310,31 +311,106 @@
       const ed = document.createElement('div');
       ed.className = 'tile-edit';
       ed.innerHTML =
-        `<button data-act="left" title="Move left" ${i === 0 ? 'disabled' : ''}>◀</button>` +
-        `<button data-act="edit" title="Edit">✎</button>` +
-        `<button data-act="right" title="Move right" ${i === apps.length - 1 ? 'disabled' : ''}>▶</button>` +
-        `<button data-act="del" class="del" title="Delete">✕</button>`;
+        `<button data-act="edit" title="Edit app">✎</button>` +
+        `<button data-act="del" class="del" title="Delete app">✕</button>`;
+
+      if (draggingAppId === app.id) tile.classList.add('drag-placeholder');
 
       tile.append(icon, name, meta, ed);
       grid.appendChild(tile);
     });
   }
 
-  // tap / long-press handling on tiles
+  // tap / long-press + touch drag-and-drop reordering on tiles
   let pressTimer = null, longPressed = false;
+
+  function cleanupTileDrag(commit = false) {
+    if (dragGhost) { dragGhost.remove(); dragGhost = null; }
+    const wasDragging = !!draggingAppId && dragMoved;
+    draggingAppId = null;
+    dragMoved = false;
+    if (wasDragging) {
+      if (commit) saveApps();
+      renderGrid();
+    } else {
+      grid.querySelectorAll('.drag-placeholder').forEach((el) => el.classList.remove('drag-placeholder'));
+    }
+  }
+
   grid.addEventListener('pointerdown', (e) => {
     const tile = e.target.closest('.tile');
-    if (!tile || editing) return;
-    longPressed = false;
-    pressTimer = setTimeout(() => {
-      longPressed = true;
-      editing = true;
-      renderGrid();
-      if (navigator.vibrate) navigator.vibrate(30);
-    }, 650);
+    if (!tile) return;
+    if (!editing) {
+      longPressed = false;
+      pressTimer = setTimeout(() => {
+        longPressed = true;
+        editing = true;
+        renderGrid();
+        if (navigator.vibrate) navigator.vibrate(30);
+      }, 650);
+      return;
+    }
+    // In edit mode: allow dragging unless tapping Edit / Delete buttons
+    if (e.target.closest('button')) return;
+    const app = findApp(tile.dataset.id);
+    if (!app) return;
+    draggingAppId = app.id;
+    dragMoved = false;
+    dragStartX = e.clientX;
+    dragStartY = e.clientY;
+    try { grid.setPointerCapture(e.pointerId); } catch {}
   });
-  ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) =>
-    grid.addEventListener(ev, () => clearTimeout(pressTimer)));
+
+  grid.addEventListener('pointermove', (e) => {
+    if (!draggingAppId) return;
+    if (!dragMoved && Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY) > 8) {
+      dragMoved = true;
+      const app = findApp(draggingAppId);
+      if (app) {
+        dragGhost = document.createElement('div');
+        dragGhost.className = 'tile-drag-ghost';
+        const gIcon = document.createElement('div');
+        gIcon.className = 'tile-icon';
+        renderIcon(gIcon, app);
+        const gName = document.createElement('div');
+        gName.className = 'tile-name';
+        gName.textContent = app.name;
+        dragGhost.append(gIcon, gName);
+        document.body.appendChild(dragGhost);
+      }
+      renderGrid();
+    }
+    if (!dragMoved) return;
+    e.preventDefault();
+    if (dragGhost) {
+      dragGhost.style.left = e.clientX + 'px';
+      dragGhost.style.top = e.clientY + 'px';
+    }
+    const overTile = document.elementFromPoint(e.clientX, e.clientY)?.closest('.tile');
+    if (overTile && overTile.dataset.id && overTile.dataset.id !== draggingAppId) {
+      const fromIdx = apps.findIndex((a) => a.id === draggingAppId);
+      const toIdx = apps.findIndex((a) => a.id === overTile.dataset.id);
+      if (fromIdx >= 0 && toIdx >= 0 && fromIdx !== toIdx) {
+        const [movedApp] = apps.splice(fromIdx, 1);
+        apps.splice(toIdx, 0, movedApp);
+        renderGrid();
+      }
+    }
+  });
+
+  grid.addEventListener('pointerup', () => {
+    clearTimeout(pressTimer);
+    if (draggingAppId) {
+      const didDrag = dragMoved;
+      cleanupTileDrag(true);
+      if (didDrag) longPressed = true; // suppress click right after drop
+    }
+  });
+  ['pointercancel', 'pointerleave'].forEach((ev) =>
+    grid.addEventListener(ev, () => {
+      clearTimeout(pressTimer);
+      if (ev === 'pointercancel' && draggingAppId) cleanupTileDrag(true);
+    }));
   grid.addEventListener('contextmenu', (e) => e.preventDefault());
 
   grid.addEventListener('click', (e) => {
@@ -348,10 +424,7 @@
 
     if (!editing) { launch(app); return; }
 
-    const i = apps.indexOf(app);
-    if (act === 'left' && i > 0) { [apps[i - 1], apps[i]] = [apps[i], apps[i - 1]]; saveApps(); renderGrid(); }
-    else if (act === 'right' && i < apps.length - 1) { [apps[i + 1], apps[i]] = [apps[i], apps[i + 1]]; saveApps(); renderGrid(); }
-    else if (act === 'del') deleteApp(app);
+    if (act === 'del') deleteApp(app);
     else openEditor(app);
   });
   grid.addEventListener('keydown', (e) => {
@@ -417,10 +490,34 @@
         window.EFBNative.setOrb(true);
       }
     }
-    renderIcon($('abIcon'), app);
-    $('abTitle').textContent = app.name;
+    renderRunningTabs();
     if ($('embedHint').dataset.app !== id) hideHint();
     renderDock();
+  }
+
+  function renderRunningTabs() {
+    const wrap = $('sbRunningTabs');
+    if (!wrap) return;
+    wrap.textContent = '';
+    for (const id of running.keys()) {
+      const a = findApp(id);
+      if (!a) continue;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'sb-run-tab' + (id === activeId ? ' active' : '');
+      btn.title = `Switch to ${a.name}`;
+      const ic = document.createElement('span');
+      ic.className = 'ab-icon';
+      renderIcon(ic, a);
+      const tl = document.createElement('span');
+      tl.className = 'ab-title';
+      tl.textContent = a.name;
+      btn.append(ic, tl);
+      btn.addEventListener('click', () => {
+        if (id !== activeId) activate(id);
+      });
+      wrap.appendChild(btn);
+    }
   }
 
   function goHome() {
@@ -448,6 +545,7 @@
       const others = [...running.keys()];
       if (others.length) activate(others[others.length - 1]); else goHome();
     } else {
+      renderRunningTabs();
       renderDock();
     }
     renderGrid();

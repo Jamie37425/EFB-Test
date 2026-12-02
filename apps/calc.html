@@ -100,6 +100,40 @@
   .atis-body {
     white-space:pre-wrap; max-height:140px; overflow-y:auto; color:var(--cyan);
   }
+  .vat-atc-box {
+    display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+    background:var(--bg); border:1px solid var(--line); border-radius:8px;
+    padding:8px 12px; margin-bottom:12px;
+  }
+  .vat-atc-lbl { font-size:10px; letter-spacing:1.8px; color:var(--dim); font-weight:700; margin-right:4px; }
+  .vat-chip {
+    display:inline-flex; align-items:center; gap:6px;
+    background:var(--panel2); border:1px solid rgba(25,211,255,0.4); border-radius:6px;
+    padding:4px 9px; font-family:var(--mono); font-size:12px; color:var(--text);
+  }
+  .vat-chip .role {
+    font-size:9px; font-weight:700; padding:2px 5px; border-radius:3px;
+    background:var(--cyan); color:var(--bg); letter-spacing:0.8px;
+  }
+  .vat-chip .role.TWR { background:var(--green); }
+  .vat-chip .role.APP, .vat-chip .role.DEP { background:var(--amber); }
+  .vat-chip .freq { color:var(--green); font-weight:700; }
+
+  .tod-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:10px; }
+  .tod-out { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-top:12px; }
+  .tod-stat {
+    background:var(--bg); border:1px solid var(--line); border-radius:8px;
+    padding:10px 12px; display:flex; flex-direction:column; gap:4px;
+  }
+  .tod-stat .tk { font-size:10px; letter-spacing:1.5px; color:var(--dim); }
+  .tod-stat .tv { font-family:var(--mono); font-size:22px; font-weight:700; color:var(--green); }
+  .tod-stat .tv.amber { color:var(--amber); }
+  .tod-stat .tv.warn { color:#ff3b3b; }
+  .tod-stat .tsub { font-family:var(--mono); font-size:10px; color:var(--dim); }
+  @media (max-width:820px) {
+    .tod-grid { grid-template-columns:repeat(2,1fr); }
+    .tod-out { grid-template-columns:repeat(2,1fr); }
+  }
 
   .rwy-picker-wrap { margin-bottom:12px; }
   .rwy-picker {
@@ -165,6 +199,7 @@
       </div>
     </div>
     <div class="atis-box" id="atisBox" hidden></div>
+    <div class="vat-atc-box" id="vatsimAtcBox" hidden></div>
 
     <div class="rwy-picker-wrap">
       <div class="rwy-picker" id="rwyPicker" hidden>
@@ -198,6 +233,23 @@
         <div><span class="k" id="xwK">CROSSWIND</span><span class="v" id="xw">—</span></div>
         <div><span class="k">GUST HW / XW</span><span class="v" id="gust">—</span></div>
       </div>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2>TOP OF DESCENT & VERTICAL SPEED</h2>
+    <div class="tod-grid">
+      <label>CURRENT ALT (FT)<input id="todCurAlt" inputmode="decimal" placeholder="36000" value="36000" /></label>
+      <label>TARGET ALT (FT)<input id="todTgtAlt" inputmode="decimal" placeholder="3000" value="3000" /></label>
+      <label>GROUNDSPEED (KT)<input id="todGs" inputmode="decimal" placeholder="450" value="450" /></label>
+      <label>GLIDEPATH (°)<input id="todAng" inputmode="decimal" placeholder="3.0" value="3.0" /></label>
+      <label>DIST TO FIX (NM · OPT)<input id="todDist" inputmode="decimal" placeholder="Optional" /></label>
+    </div>
+    <div class="tod-out">
+      <div class="tod-stat"><span class="tk">START DESCENT (TOD)</span><span class="tv" id="todOutDist">—</span><span class="tsub" id="todOut3to1"></span></div>
+      <div class="tod-stat"><span class="tk">REQUIRED V/S</span><span class="tv amber" id="todOutVs">—</span><span class="tsub" id="todOutFpn"></span></div>
+      <div class="tod-stat"><span class="tk">DESCENT TIME</span><span class="tv" id="todOutTime">—</span><span class="tsub" id="todOutLose"></span></div>
+      <div class="tod-stat"><span class="tk">FIX CROSSING V/S</span><span class="tv" id="todOutFixVs">—</span><span class="tsub" id="todOutFixAng">Enter Dist to Fix</span></div>
     </div>
   </section>
 
@@ -680,20 +732,78 @@ function classifyAtisItem(rawText, callsign = '', infoCode = '', freq = '', subt
   };
 }
 
-async function fetchVatsimAtis(code) {
+let cachedVatsimData = null;
+let cachedVatsimAt = 0;
+
+async function getVatsimData() {
+  if (cachedVatsimData && Date.now() - cachedVatsimAt < 45000) return cachedVatsimData;
   try {
     const r = await fetch(`https://data.vatsim.net/v3/vatsim-data.json?t=${Date.now()}`, { cache: 'no-store' });
-    if (!r.ok) return [];
-    const data = await r.json();
-    const matches = (data.atis || []).filter(
-      (a) => a.callsign && a.callsign.toUpperCase().startsWith(code + '_') && Array.isArray(a.text_atis) && a.text_atis.length > 0
-    );
-    return matches.map((a) =>
-      classifyAtisItem(a.text_atis.join(' '), a.callsign, a.atis_code || '', a.frequency || '')
-    );
+    if (!r.ok) return cachedVatsimData;
+    cachedVatsimData = await r.json();
+    cachedVatsimAt = Date.now();
+    return cachedVatsimData;
   } catch {
-    return [];
+    return cachedVatsimData;
   }
+}
+
+function findVatsimControllersForIcao(data, code) {
+  if (!data || !Array.isArray(data.controllers) || !code) return [];
+  const prefixes = [code + '_'];
+  if (code.length === 4 && code.startsWith('K')) prefixes.push(code.slice(1) + '_');
+  const order = { DEL: 1, GND: 2, TWR: 3, DEP: 4, APP: 5, CTR: 6 };
+  return data.controllers
+    .filter((c) => {
+      if (!c || !c.callsign || !c.frequency || c.frequency === '199.998') return false;
+      const cs = c.callsign.toUpperCase();
+      if (cs.endsWith('_OBS') || cs.includes('_ATIS')) return false;
+      return prefixes.some((p) => cs.startsWith(p));
+    })
+    .map((c) => {
+      const cs = c.callsign.toUpperCase();
+      const role = cs.split('_').pop();
+      return { callsign: cs, frequency: c.frequency, role };
+    })
+    .sort((a, b) => (order[a.role] || 9) - (order[b.role] || 9));
+}
+
+function renderVatsimControllers(list, code) {
+  const box = $('vatsimAtcBox');
+  if (!box) return;
+  box.textContent = '';
+  if (!list || !list.length) {
+    box.hidden = true;
+    return;
+  }
+  const lbl = document.createElement('span');
+  lbl.className = 'vat-atc-lbl';
+  lbl.textContent = `ONLINE VATSIM ATC (${code}):`;
+  box.appendChild(lbl);
+  list.forEach((c) => {
+    const chip = document.createElement('span');
+    chip.className = 'vat-chip';
+    chip.innerHTML = `<span class="role ${c.role}">${c.role}</span><span>${c.callsign}</span><span class="freq">${c.frequency}</span>`;
+    box.appendChild(chip);
+  });
+  box.hidden = false;
+}
+
+async function fetchVatsimAtis(code) {
+  const data = await getVatsimData();
+  if (!data) return [];
+  const ctlList = findVatsimControllersForIcao(data, code);
+  if (($('icao').value || '').trim().toUpperCase() === code) {
+    renderVatsimControllers(ctlList, code);
+  }
+  const prefixes = [code + '_'];
+  if (code.length === 4 && code.startsWith('K')) prefixes.push(code.slice(1) + '_');
+  const matches = (data.atis || []).filter(
+    (a) => a.callsign && prefixes.some((p) => a.callsign.toUpperCase().startsWith(p)) && Array.isArray(a.text_atis) && a.text_atis.length > 0
+  );
+  return matches.map((a) =>
+    classifyAtisItem(a.text_atis.join(' '), a.callsign, a.atis_code || '', a.frequency || '')
+  );
 }
 
 function parseAtisGuruHtml(html) {
@@ -886,6 +996,7 @@ async function fetchMetar() {
     box.className = 'metar-box err';
     cat.hidden = true;
     $('atisBox').hidden = true;
+    if ($('vatsimAtcBox')) $('vatsimAtcBox').hidden = true;
     txt.textContent = 'Please enter a valid 4-letter ICAO code (e.g. EGKK).';
     return;
   }
@@ -1015,6 +1126,67 @@ function fuelFrom(src) {
   for (const k in out) if (k !== src) $(k).value = isFinite(out[k]) ? Math.round(out[k]) : '';
 }
 ['fL', 'fG', 'fKg', 'fLb', 'fD'].forEach((id) => $(id).addEventListener('input', () => fuelFrom(id)));
+
+/* ---------- Top of Descent & Crossing Calculator ---------- */
+function calcTod() {
+  const cur = num($('todCurAlt'));
+  const tgt = num($('todTgtAlt'));
+  const gs = num($('todGs'));
+  const ang = num($('todAng')) || 3.0;
+  const fixDist = num($('todDist'));
+
+  const loseFt = cur - tgt;
+  if (isNaN(cur) || isNaN(tgt) || loseFt <= 0 || ang <= 0 || ang >= 45) {
+    $('todOutDist').textContent = '—';
+    $('todOut3to1').textContent = loseFt <= 0 && !isNaN(loseFt) ? 'Target >= Current Alt' : '';
+    $('todOutVs').textContent = '—';
+    $('todOutFpn').textContent = '';
+    $('todOutTime').textContent = '—';
+    $('todOutLose').textContent = '';
+    $('todOutFixVs').textContent = '—';
+    $('todOutFixAng').textContent = 'Enter Dist to Fix';
+    return;
+  }
+
+  const ftnm = Math.tan(rad(ang)) * 6076.115; // ft per NM
+  const todNm = loseFt / ftnm;
+  const rule3Nm = (loseFt / 1000) * 3;
+  $('todOutDist').textContent = todNm.toFixed(1) + ' NM';
+  $('todOut3to1').textContent = `3:1 RULE: ${rule3Nm.toFixed(0)} NM`;
+  $('todOutLose').textContent = `LOSE ${Math.round(loseFt).toLocaleString('en-US')} FT`;
+
+  if (!isNaN(gs) && gs > 20) {
+    const nmPerMin = gs / 60;
+    const reqVs = Math.round(ftnm * nmPerMin);
+    const mins = todNm / nmPerMin;
+    const mWhole = Math.floor(mins);
+    const sWhole = Math.round((mins - mWhole) * 60);
+    $('todOutVs').textContent = `-${reqVs.toLocaleString('en-US')} FPM`;
+    $('todOutFpn').textContent = `${Math.round(ftnm)} FT/NM @ ${ang.toFixed(1)}°`;
+    $('todOutTime').textContent = `${mWhole}m ${String(sWhole).padStart(2, '0')}s`;
+  } else {
+    $('todOutVs').textContent = '—';
+    $('todOutFpn').textContent = `${Math.round(ftnm)} FT/NM`;
+    $('todOutTime').textContent = '—';
+  }
+
+  const fixEl = $('todOutFixVs');
+  fixEl.classList.remove('warn', 'amber');
+  if (!isNaN(fixDist) && fixDist > 0 && !isNaN(gs) && gs > 20) {
+    const reqFtnm = loseFt / fixDist;
+    const reqAng = (Math.atan(reqFtnm / 6076.115) * 180) / Math.PI;
+    const fixVs = Math.round(reqFtnm * (gs / 60));
+    fixEl.textContent = `-${fixVs.toLocaleString('en-US')} FPM`;
+    if (reqAng > 4.2) fixEl.classList.add('warn');
+    else if (reqAng > 3.3) fixEl.classList.add('amber');
+    $('todOutFixAng').textContent = `PATH ${reqAng.toFixed(1)}° (${Math.round(reqFtnm)} FT/NM)`;
+  } else {
+    fixEl.textContent = '—';
+    $('todOutFixAng').textContent = 'Enter Dist to Fix';
+  }
+}
+['todCurAlt', 'todTgtAlt', 'todGs', 'todAng', 'todDist'].forEach((id) => $(id).addEventListener('input', calcTod));
+calcTod();
 </script>
 </body>
 </html>

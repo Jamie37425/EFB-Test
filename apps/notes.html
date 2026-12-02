@@ -143,6 +143,29 @@
   }
   .save-pill.show { opacity: 1; }
 
+  .atc-bar {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    padding: 6px 10px; background: #071222; border-bottom: 1px solid var(--line);
+    flex: 0 0 auto;
+  }
+  .atc-inp {
+    width: 72px; height: 26px; padding: 0 7px; border-radius: 5px;
+    background: var(--bg); color: var(--cyan); border: 1px solid var(--line);
+    font-family: var(--mono); font-size: 12px; text-transform: uppercase; letter-spacing: 1px;
+  }
+  .atc-chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: 1; }
+  .atc-chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: var(--panel); border: 1px solid rgba(25,211,255,0.4); border-radius: 5px;
+    padding: 3px 8px; font-family: var(--mono); font-size: 11px; color: var(--text);
+  }
+  .atc-chip b { color: var(--green); }
+  .atc-chip .r {
+    font-size: 9px; font-weight: 700; padding: 1px 4px; border-radius: 3px;
+    background: var(--cyan); color: var(--bg);
+  }
+  .atc-empty { font-family: var(--mono); font-size: 11px; color: var(--dim); }
+
   @media (max-width: 720px) {
     aside { width: 185px; }
   }
@@ -187,8 +210,15 @@
 
     <button class="tb-btn" id="btnPaper" title="Switch dark slate / light paper">☾</button>
     <button class="tb-btn" id="btnStylus" title="Stylus-only palm rejection (ignores finger touches)">✒ STYLUS</button>
+    <button class="tb-btn" id="btnVatsimAtc" title="Show live VATSIM ATC frequencies for your route">📡 ATC</button>
     <button class="tb-btn red" id="btnClear" title="Clear current page">CLEAR</button>
   </header>
+
+  <div class="atc-bar" id="atcBar" hidden>
+    <input type="text" class="atc-inp" id="atcIcao" maxlength="9" placeholder="ICAO(S)" title="Enter 1 or 2 ICAOs (e.g. EGKK EIDW)" />
+    <button class="tb-btn" id="btnRefreshAtc" style="height:26px;" title="Refresh VATSIM ATC">↻</button>
+    <div class="atc-chips" id="atcChips"><span class="atc-empty">Tap ↻ to check online VATSIM controllers...</span></div>
+  </div>
 
   <div class="body">
     <aside id="sidebar">
@@ -770,6 +800,79 @@
 
   window.addEventListener('resize', resizeCanvases);
   window.addEventListener('beforeunload', () => persistCurrentPage(true));
+
+  /* -------- Live VATSIM ATC Reference Bar -------- */
+  function getRouteIcaos() {
+    try {
+      const raw = (window.parent && window.parent.localStorage ? window.parent.localStorage.getItem('efb.simbrief.activeFlight') : localStorage.getItem('efb.simbrief.activeFlight'));
+      if (raw) {
+        const f = JSON.parse(raw);
+        const list = [f.orig, f.dest].map((x) => (x || '').trim().toUpperCase()).filter(Boolean);
+        if (list.length) return [...new Set(list)];
+      }
+    } catch {}
+    return [];
+  }
+
+  async function refreshNotesAtc() {
+    const inp = $('atcIcao');
+    const wrap = $('atcChips');
+    let typed = (inp.value || '').trim().toUpperCase().split(/[\s,/]+/).filter((s) => /^[A-Z0-9]{3,4}$/.test(s));
+    if (!typed.length) {
+      typed = getRouteIcaos();
+      if (typed.length) inp.value = typed.join(' ');
+    }
+    if (!typed.length) {
+      wrap.innerHTML = '<span class="atc-empty">Enter an airport ICAO (e.g. EGKK) or load a SimBrief OFP, then tap ↻</span>';
+      return;
+    }
+    wrap.innerHTML = '<span class="atc-empty">Checking VATSIM network...</span>';
+    try {
+      const r = await fetch(`https://data.vatsim.net/v3/vatsim-data.json?t=${Date.now()}`, { cache: 'no-store' });
+      if (!r.ok) throw new Error('VATSIM feed unavailable');
+      const data = await r.json();
+      const prefixes = [];
+      typed.forEach((c) => {
+        prefixes.push(c + '_');
+        if (c.length === 4 && c.startsWith('K')) prefixes.push(c.slice(1) + '_');
+      });
+      const order = { DEL: 1, GND: 2, TWR: 3, DEP: 4, APP: 5, CTR: 6 };
+      const found = (data.controllers || [])
+        .filter((c) => {
+          if (!c || !c.callsign || !c.frequency || c.frequency === '199.998') return false;
+          const cs = c.callsign.toUpperCase();
+          if (cs.endsWith('_OBS') || cs.includes('_ATIS')) return false;
+          return prefixes.some((p) => cs.startsWith(p));
+        })
+        .sort((a, b) => (order[a.callsign.split('_').pop()] || 9) - (order[b.callsign.split('_').pop()] || 9));
+
+      wrap.textContent = '';
+      if (!found.length) {
+        wrap.innerHTML = `<span class="atc-empty">No VATSIM ATC online at ${typed.join(' / ')} (UNICOM 122.800)</span>`;
+        return;
+      }
+      found.forEach((c) => {
+        const cs = c.callsign.toUpperCase();
+        const role = cs.split('_').pop();
+        const chip = document.createElement('span');
+        chip.className = 'atc-chip';
+        chip.innerHTML = `<span class="r">${role}</span><span>${cs}</span><b>${c.frequency}</b>`;
+        wrap.appendChild(chip);
+      });
+    } catch {
+      wrap.innerHTML = '<span class="atc-empty">Could not reach VATSIM feed</span>';
+    }
+  }
+
+  $('btnVatsimAtc').addEventListener('click', () => {
+    const bar = $('atcBar');
+    bar.hidden = !bar.hidden;
+    $('btnVatsimAtc').classList.toggle('on', !bar.hidden);
+    setTimeout(resizeCanvases, 20);
+    if (!bar.hidden) refreshNotesAtc();
+  });
+  $('btnRefreshAtc').addEventListener('click', refreshNotesAtc);
+  $('atcIcao').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); refreshNotesAtc(); } });
 
   /* -------- Init -------- */
   resizeCanvases();
