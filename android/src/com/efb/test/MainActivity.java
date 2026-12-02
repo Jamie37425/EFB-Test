@@ -37,11 +37,23 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.NetworkInterface;
+import java.net.Socket;
 import java.net.URL;
 import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.Enumeration;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -760,6 +772,75 @@ public class MainActivity extends Activity {
                 }
             } catch (Exception ignored) {}
             return "";
+        }
+
+        @JavascriptInterface
+        public void discoverSimPcAsync() {
+            new Thread(() -> {
+                String foundIp = "";
+                try {
+                    List<String> prefixes = new ArrayList<>();
+                    List<String> selfIps = new ArrayList<>();
+                    Enumeration<NetworkInterface> ifaces = NetworkInterface.getNetworkInterfaces();
+                    while (ifaces != null && ifaces.hasMoreElements()) {
+                        NetworkInterface nif = ifaces.nextElement();
+                        if (!nif.isUp() || nif.isLoopback()) continue;
+                        Enumeration<InetAddress> addrs = nif.getInetAddresses();
+                        while (addrs.hasMoreElements()) {
+                            InetAddress addr = addrs.nextElement();
+                            if (addr instanceof Inet4Address && !addr.isLoopbackAddress() && addr.isSiteLocalAddress()) {
+                                String ip = addr.getHostAddress();
+                                selfIps.add(ip);
+                                int lastDot = ip.lastIndexOf('.');
+                                if (lastDot > 0) {
+                                    String pfx = ip.substring(0, lastDot + 1);
+                                    if (!prefixes.contains(pfx)) prefixes.add(pfx);
+                                }
+                            }
+                        }
+                    }
+
+                    final AtomicReference<String> best8088 = new AtomicReference<>(null);
+                    final AtomicReference<String> bestOther = new AtomicReference<>(null);
+                    final int[] ports = new int[] { 8088, 8085, 8083 };
+
+                    for (final String pfx : prefixes) {
+                        if (best8088.get() != null) break;
+                        ExecutorService pool = Executors.newFixedThreadPool(32);
+                        for (int host = 1; host <= 254; host++) {
+                            final String candidate = pfx + host;
+                            if (selfIps.contains(candidate)) continue;
+                            pool.submit(() -> {
+                                if (best8088.get() != null) return;
+                                for (int port : ports) {
+                                    if (best8088.get() != null) return;
+                                    try (Socket s = new Socket()) {
+                                        s.connect(new InetSocketAddress(candidate, port), 320);
+                                        if (port == 8088) {
+                                            best8088.compareAndSet(null, candidate);
+                                            return;
+                                        } else {
+                                            bestOther.compareAndSet(null, candidate);
+                                        }
+                                    } catch (Exception ignored) {}
+                                }
+                            });
+                        }
+                        pool.shutdown();
+                        pool.awaitTermination(3500, TimeUnit.MILLISECONDS);
+                        pool.shutdownNow();
+                    }
+                    if (best8088.get() != null) foundIp = best8088.get();
+                    else if (bestOther.get() != null) foundIp = bestOther.get();
+                } catch (Exception ignored) {}
+
+                final String jsIp = jsonEsc(foundIp);
+                runOnUiThread(() -> {
+                    if (shell != null) {
+                        shell.evaluateJavascript("window.__onPcDiscovered && window.__onPcDiscovered(\"" + jsIp + "\")", null);
+                    }
+                });
+            }).start();
         }
     }
 

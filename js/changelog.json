@@ -1,5 +1,13 @@
 [
   {
+    "version": "2.5.3",
+    "date": "2026-12-02",
+    "changes": [
+      "Added built-in vPilot Dashboard tile (http://{SIM_PC}:8085/)",
+      "Added automatic Wi-Fi Simulator PC IP discovery (scans for EFB :8088 and vPilot :8085 automatically + AUTO button in Settings)"
+    ]
+  },
+  {
     "version": "2.5.2",
     "date": "2026-12-02",
     "changes": [

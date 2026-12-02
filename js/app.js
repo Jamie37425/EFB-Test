@@ -8,7 +8,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '2.5.2';
+  const VERSION = '2.5.3';
   const NATIVE = !!window.EFBNative;   // true when running inside the EFB Android app
   const DEFAULT_OTA_URL = 'https://github.com/Jamie37425/EFB-Test/releases/latest/download';
   const DEFAULT_STAMP = 1794585000000;
@@ -16,14 +16,14 @@
   const LS_SETTINGS = 'efb.settings.v1';
   const LS_STAMP = 'efb.stamp.v1';
   const LS_DIRTY = 'efb.dirty.v1';
-  const NEW_BUILTINS = ['notes', 'ofp', 'vatradar', 'fenix'];
+  const NEW_BUILTINS = ['notes', 'ofp', 'vatradar', 'fenix', 'vpilot'];
 
   const COLORS = [
     '#0a9fd6', '#2563eb', '#1e3a8a', '#0d9488', '#16a34a',
     '#d97706', '#dc2626', '#c026d3', '#7c3aed', '#475569',
   ];
 
-  const DEFAULT_APPS = [{"id":"ofp","name":"Flight Plan","type":"url","url":"apps/ofp.html","icon":"📋","color":"#2563eb","mode":"embed"},{"id":"chk","name":"Checklists","type":"url","url":"apps/checklist.html","icon":"☑","color":"#16a34a","mode":"embed"},{"id":"notes","name":"Notes","type":"url","url":"apps/notes.html","icon":"📝","color":"#ffb300","mode":"embed"},{"id":"calc","name":"Wind & Conv","type":"url","url":"apps/calc.html","icon":"🧭","color":"#0a9fd6","mode":"embed"},{"id":"fenix","name":"Fenix EFB","type":"url","url":"http://{SIM_PC}:8083/","icon":"FX","color":"#1e3a8a","mode":"embed","embedOk":true},{"id":"vatradar","name":"VATSIM Radar","type":"url","url":"https://vatsim-radar.com/","icon":"📡","color":"#0d9488","mode":"embed","pcExternal":true},{"id":"windy","name":"Windy","type":"url","url":"apps/windy.html","icon":"🌀","color":"#7c3aed","mode":"embed","embedOk":true}];
+  const DEFAULT_APPS = [{"id":"ofp","name":"Flight Plan","type":"url","url":"apps/ofp.html","icon":"📋","color":"#2563eb","mode":"embed"},{"id":"chk","name":"Checklists","type":"url","url":"apps/checklist.html","icon":"☑","color":"#16a34a","mode":"embed"},{"id":"notes","name":"Notes","type":"url","url":"apps/notes.html","icon":"📝","color":"#ffb300","mode":"embed"},{"id":"calc","name":"Wind & Conv","type":"url","url":"apps/calc.html","icon":"🧭","color":"#0a9fd6","mode":"embed"},{"id":"vpilot","name":"vPilot","type":"url","url":"http://{SIM_PC}:8085/","icon":"🎧","color":"#0891b2","mode":"embed","embedOk":true},{"id":"fenix","name":"Fenix EFB","type":"url","url":"http://{SIM_PC}:8083/","icon":"FX","color":"#1e3a8a","mode":"embed","embedOk":true},{"id":"vatradar","name":"VATSIM Radar","type":"url","url":"https://vatsim-radar.com/","icon":"📡","color":"#0d9488","mode":"embed","pcExternal":true},{"id":"windy","name":"Windy","type":"url","url":"apps/windy.html","icon":"🌀","color":"#7c3aed","mode":"embed","embedOk":true}];
 
   const DEFAULT_SETTINGS = {"simbriefId":"","callsign":"","dim":0,"iconSize":60,"bg":"default","bgImg":"","customBgs":[],"wake":true,"seconds":false,"dismissedBuiltins":[]};
 
@@ -439,9 +439,14 @@
 
   async function launch(app) {
     if (NATIVE && app.type === 'url' && String(app.url || '').includes('{SIM_PC}') && !getPcHost()) {
-      toast(`Enter your Simulator PC IP in Settings first to connect to ${app.name}`, 3500);
-      $('btnSettings')?.click();
-      return;
+      toast(`Searching Wi-Fi for Simulator PC...`, 4000);
+      const foundIp = await autoDiscoverPcIp(true);
+      if (!foundIp) {
+        toast(`Could not auto-find PC — enter your Simulator PC IP in Settings`, 3500);
+        $('btnSettings')?.click();
+        return;
+      }
+      toast(`Connected to Simulator PC (${foundIp})`);
     }
     if (app.mode === 'external' || (!NATIVE && app.pcExternal)) { openExternal(app); return; }
     if (running.has(app.id)) { activate(app.id); return; }
@@ -939,6 +944,102 @@
       localStorage.setItem('efb.pcBase', 'http://' + val);
       updatePcConnectionUI(true);
     });
+  }
+
+  let discoveringPc = null;
+  async function getWebRtcSubnetHint() {
+    if (typeof RTCPeerConnection === 'undefined') return '';
+    return new Promise((resolve) => {
+      let done = false;
+      const finish = (v) => { if (!done) { done = true; resolve(v); } };
+      setTimeout(() => finish(''), 500);
+      try {
+        const pc = new RTCPeerConnection({ iceServers: [] });
+        pc.createDataChannel('d');
+        pc.onicecandidate = (e) => {
+          const cand = e?.candidate?.candidate || '';
+          const m = cand.match(/\b((?:192\.168|10\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3})\.\d{1,3}\b/);
+          if (m) { try { pc.close(); } catch {} finish(m[1]); }
+        };
+        pc.createOffer().then((o) => pc.setLocalDescription(o)).catch(() => finish(''));
+      } catch { finish(''); }
+    });
+  }
+
+  async function probePcCandidate(ip, timeoutMs = 650) {
+    const ctl = new AbortController();
+    const tm = setTimeout(() => ctl.abort(), timeoutMs);
+    try {
+      // Check EFB companion server (:8088) or vPilot Dashboard (:8085)
+      const p8088 = fetch(`http://${ip}:8088/api/info`, { signal: ctl.signal, cache: 'no-store' })
+        .then((r) => (r.ok ? ip : Promise.reject()));
+      const p8085 = fetch(`http://${ip}:8085/`, { mode: 'no-cors', signal: ctl.signal, cache: 'no-store' })
+        .then(() => ip);
+      const winner = await Promise.any([p8088, p8085]);
+      clearTimeout(tm);
+      return winner;
+    } catch {
+      clearTimeout(tm);
+      return '';
+    }
+  }
+
+  async function autoDiscoverPcIp(silent = false) {
+    if (discoveringPc) return discoveringPc;
+    discoveringPc = (async () => {
+      const btn = $('btnAutoFindPc');
+      const statusEl = $('pcIpStatus');
+      if (btn) { btn.disabled = true; btn.textContent = '...'; }
+      if (!silent && statusEl) { statusEl.style.color = 'var(--dim)'; statusEl.textContent = 'Scanning Wi-Fi for Simulator PC (EFB :8088 / vPilot :8085)...'; }
+
+      let found = '';
+      // 1. Fast native /24 subnet scanner if supported by installed APK
+      if (NATIVE && typeof window.EFBNative.discoverSimPcAsync === 'function') {
+        found = await new Promise((resolve) => {
+          const t = setTimeout(() => resolve(''), 4500);
+          window.__onPcDiscovered = (ip) => { clearTimeout(t); resolve(ip || ''); };
+          try { window.EFBNative.discoverSimPcAsync(); } catch { clearTimeout(t); resolve(''); }
+        });
+      }
+
+      // 2. Fallback pure-JS parallel subnet scan (works on OTA-updated v2.4 APKs)
+      if (!found) {
+        const hint = await getWebRtcSubnetHint();
+        const subnets = [...new Set([hint, '192.168.1', '192.168.0', '192.168.50', '10.0.0'].filter(Boolean))];
+        for (const sub of subnets) {
+          if (found) break;
+          const batchSize = 42;
+          for (let start = 1; start <= 254 && !found; start += batchSize) {
+            const ips = [];
+            for (let h = start; h < start + batchSize && h <= 254; h++) ips.push(`${sub}.${h}`);
+            const results = await Promise.all(ips.map((ip) => probePcCandidate(ip, 600)));
+            found = results.find(Boolean) || '';
+          }
+        }
+      }
+
+      if (btn) { btn.disabled = false; btn.textContent = 'AUTO'; }
+
+      if (found) {
+        localStorage.setItem('efb.pcBase', `http://${found}:8088`);
+        if ($('sPcIp')) $('sPcIp').value = `${found}:8088`;
+        if (statusEl) statusEl.innerHTML = `<span style="color:var(--green)">✓ Auto-detected Simulator PC: <b>${found}</b></span>`;
+        if (!silent) toast(`Found Simulator PC at ${found}`);
+        syncWithServer();
+        return found;
+      }
+
+      if (!silent && statusEl) {
+        statusEl.style.color = 'var(--amber)';
+        statusEl.textContent = 'Could not auto-detect PC on Wi-Fi. Make sure Start-EFB.bat or vPilot is running, or type your PC IP manually.';
+      }
+      return '';
+    })().finally(() => { discoveringPc = null; });
+    return discoveringPc;
+  }
+
+  if ($('btnAutoFindPc')) {
+    $('btnAutoFindPc').addEventListener('click', () => autoDiscoverPcIp(false));
   }
   if ($('sPcIp')) {
     $('sPcIp').addEventListener('keydown', (e) => {
@@ -1629,6 +1730,9 @@
   if (ensureBuiltinApps()) saveApps();
   applySettings();
   syncWithServer();
+  if (NATIVE && !localStorage.getItem('efb.pcBase')) {
+    setTimeout(() => autoDiscoverPcIp(true), 1200);
+  }
   window.addEventListener('focus', syncWithServer);
   if (!NATIVE && location.protocol.startsWith('http')) {
     fetch('api/info?t=' + Date.now(), { cache: 'no-store' })
